@@ -1,44 +1,48 @@
-# StudyLab — Personal study app (plan v1, 2026-12-06)
+# StudyLab — Plan de mejora (actualizado 2026-12-06)
 
-Personal, offline study app for the CTPR San Carlos informática year.
-Owner: only me. Device: Windows PC. Language: English first, Spanish as helper.
+App personal de estudio para el año de informática del CTP, y para **inglés técnico avanzado**.
+Solo la uso yo, en mi PC con Windows. Interfaz en inglés (para practicar), con español de apoyo.
+Claude construye la app; yo la uso y digo qué mejorar.
 
-## Decisions
-- **Type:** installable browser app (PWA), runs offline in Chrome/Edge with its own icon.
-- **Look:** dark "hacker" theme — dark background, neon accents, monospace font for code.
-- **Language:** English UI; every term can carry a Spanish translation.
-- **AI:** both — Ollama (offline, free) and Claude API (online), chosen in settings. Optional; the app works without AI.
-- **Data:** stays on the PC (IndexedDB), with export/import to a JSON file for backups.
+## Decisiones
+- **Tipo:** app de escritorio local con Tauri (igual que DIS), con instalador `INSTALAR.bat`.
+- **Look:** tema oscuro "lab": negro azulado, acentos neón menta y celeste, Space Grotesk + JetBrains Mono.
+- **IA:** opcional (Ollama sin internet o Claude en línea). La app funciona igual sin IA.
+- **Datos:** en la PC, con respaldo automático diario (últimos 14) y exportar/importar en `.json`.
 
-## Core idea: the Term Notebook
-When I learn a new term I write it down. Each term has:
-- term, subject tag (Programming, Hardware, Tools, AI, Math, English, Economy), related terms (links)
-- definition in English + Spanish, an example sentence, pronunciation (the app speaks it)
-- "AI fill": I type the word, the AI suggests definition/example/quiz questions, and I edit them
-- it becomes a **flashcard** automatically (spaced repetition: the app shows it again right before I would forget it)
+## Versiones
+### ✅ v1 — Cuaderno de términos + tarjetas (hecho)
+Término, materia, definición EN/ES, ejemplo, pronunciación, términos relacionados, IA que rellena,
+repetición espaciada, exportar/importar.
 
-## Modules (by priority)
-1. **Term Notebook + Flashcards** (version 1)
-2. **Notes** — class notes in Markdown with code blocks, images, search, links to terms
-3. **Practice** — Python editor in the browser (Pyodide) with exercises that check themselves, binary/hex drills, CMD/Linux terminal simulator
-4. Later: quizzes + "Prueba nacional" mode, progress dashboard (review history, per-subject progress), planner, AI tutor chat
+### ✅ v2 — App de escritorio + nuevo look + inglés (hecho)
+- App de escritorio Tauri con ícono propio y respaldos automáticos.
+- Rediseño: barra lateral, racha de días, contador de tarjetas pendientes, colores por materia.
+- **English**: agregar palabras rápido (palabra, tipo, significado, español, oración).
+- **Use it**: escribir tus propias oraciones; la IA las corrige y te da una versión mejor.
+- Tarjetas de inglés en 3 modos: qué significa / escribe la palabra / completa la oración.
 
-## Subjects covered
-Programming · Hardware & Software · Tools (Git, VS Code, terminal, networks) · AI ·
-Math (logic, Boolean algebra, number systems, functions, statistics) · Advanced + Technical English ·
-Economy (personal finance in colones, interest, inflation, entrepreneurship).
+### v3 — Más inglés (siguiente)
+- **Listening:** la app dice una oración y tú la escribes (dictado).
+- **Collocations y phrasal verbs:** guardar con qué palabras va cada una ("make a decision", no "do a decision").
+- **Lectura técnica:** pegar un texto (documentación, artículo) y tocar palabras para agregarlas al cuaderno.
+- Mazos iniciales opcionales: 100 palabras de informática en inglés y verbos irregulares.
+- Nivel por palabra (B1, B2, C1) y filtro por nivel.
 
-## Tech stack (we learn it as we build)
-- Phase 1: HTML + CSS + JavaScript, IndexedDB, Web Speech API (speech)
-- Phase 2: Vite (+ maybe React), service worker for offline/installable, Git + GitHub
-- Phase 3: Pyodide (Python), Ollama / Claude API connection
+### v4 — Notas de clase
+Apuntes en Markdown con bloques de código, imágenes, búsqueda y enlaces a términos (`[[API]]`).
 
-## Roadmap
-- **Dec–Jan:** set up tools (Node.js, VS Code, Git) → build version 1: app shell, dark theme, Term Notebook, flashcards, export/import
-- **Feb–Apr:** Notes module, installable/offline, GitHub repo, AI fill
-- **May–Aug:** Practice module (Python, binary, terminal simulator)
-- **Sep–Nov:** quizzes, exam mode, dashboard, AI tutor
+### v5 — Progreso
+Panel con calendario de repasos (tipo GitHub), progreso por materia, palabras aprendidas por semana
+y la tarjeta más difícil.
 
-## Way of working
-Claude works as teacher + programmer: explains each step, I write part of the code,
-Claude reviews it. No copying answers without understanding them.
+### v6 — Práctica
+Editor de Python en la app (Pyodide) con ejercicios que se corrigen solos, prácticas de binario y hexadecimal,
+y un simulador de la terminal (CMD/Linux).
+
+### v7 — Exámenes
+Quizzes por materia, modo "Prueba nacional" con tiempo y tutor de IA para preguntar dudas.
+
+## Cómo seguir
+Abre esta carpeta en Claude Code y pide, por ejemplo: "Lee PLAN.md y hagamos la v3 (más inglés)".
+Después de cada cambio, ejecuta **INSTALAR.bat** para actualizar la app.

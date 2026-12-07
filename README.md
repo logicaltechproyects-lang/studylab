@@ -1,41 +1,65 @@
-# StudyLab ▓ >_
+# StudyLab >_
 
-My personal study notebook + flashcards for informatics, English, math, economy and more.
-Version 1: **Term Notebook** — write down every new term, and the app turns it into a flashcard.
+Tu cuaderno de estudio personal: términos de informática, matemática, economía e **inglés técnico avanzado**,
+convertidos en tarjetas de repaso que vuelven justo antes de que se te olviden.
+App de escritorio local (Tauri), igual que DIS. Sin cuentas y sin internet; la IA es opcional.
 
-## How to open it
-1. Double-click **StudyLab.bat** on the Desktop (or `start-studylab.bat` in this folder).
-2. A black window opens (the server) — leave it open. The browser opens at **http://localhost:5173**.
-3. Install it as an app: in Chrome/Edge, click the install icon in the address bar (or menu → "Install StudyLab").
+## Instalar o actualizar (Windows)
+1. Doble clic en **INSTALAR.bat**.
+2. Compila la app (la primera vez tarda unos minutos) y abre el instalador.
+3. Búscala en el menú Inicio como **StudyLab**.
 
-⚠ Always use the same address `http://localhost:5173`. Your terms are saved for that address only.
-Make a backup sometimes: Settings → Export backup.
+Cada vez que Claude agregue algo nuevo, vuelve a ejecutar **INSTALAR.bat**. Tus datos no se borran.
 
-## How to use it
-| Key | Action |
+## Pasar tus términos de la versión de navegador
+1. Abre la versión vieja (StudyLab.bat del Escritorio → `http://localhost:5173`).
+2. Settings → **Export backup**: se descarga un archivo `.json`.
+3. Abre la app nueva → Settings → **Import backup** y elige ese archivo.
+
+## Inglés: cómo usarlo
+- **English** (tecla `E`): escribe la palabra, su significado, el español y **una oración que la use**.
+- En cada palabra, la sección **Use it** te deja escribir tus propias oraciones. Si la IA está encendida, te las corrige.
+- Al repasar, las palabras en inglés te preguntan de 3 formas: **qué significa**, **escribe la palabra**
+  y **completa la oración**. Se acepta un error de dedo en palabras largas.
+
+## Atajos
+| Tecla | Acción |
 |---|---|
-| `N` | new term |
-| `R` | review flashcards |
-| `/` | search the notebook |
-| `Space` | show answer |
+| `H` | Today (inicio) |
+| `E` | English |
+| `N` | nuevo término |
+| `R` | repasar tarjetas |
+| `/` | buscar en el cuaderno |
+| `Space` | mostrar respuesta |
+| `Enter` | revisar lo que escribiste / aceptar la nota sugerida |
 | `1` `2` `3` `4` | Again / Hard / Good / Easy |
-| `Ctrl+Enter` | save the term |
+| `Ctrl+Enter` | guardar |
 
-## AI fill (optional)
-⚙ Settings → choose:
-- **Ollama** (offline, free): install from ollama.com, run `ollama pull llama3.2`, keep Ollama open.
-- **Claude** (online): paste an API key from console.anthropic.com. Never share the app with your key inside.
+## Tus datos
+- Se guardan dentro de la app, en tu PC.
+- **Respaldo automático:** cada día que abres la app se guarda una copia en
+  `%APPDATA%\com.logicaltech.studylab\backups` (se conservan las últimas 14).
+- **Copia extra:** Settings → Export backup (por ejemplo, a Google Drive o una USB).
 
-## How the code works (read this to learn!)
-| File | What it does | What you learn |
-|---|---|---|
-| `index.html` | the page skeleton | HTML |
-| `css/style.css` | the dark theme | CSS, variables, grid, flexbox |
-| `js/app.js` | screens, buttons, shortcuts | DOM, events, routing |
-| `js/db.js` | saves terms in the browser | databases (IndexedDB), Promises |
-| `js/srs.js` | decides when a card comes back | algorithms (spaced repetition) |
-| `js/ai.js` | asks the AI to fill a term | APIs, JSON, fetch |
-| `sw.js` | makes it work offline | service workers, cache |
-| `tests/e2e.mjs` | robot that clicks the app to test it | automated testing |
+## IA (opcional)
+Settings → elige:
+- **Ollama** (gratis y sin internet): instálalo desde ollama.com, ejecuta `ollama pull llama3.2` y déjalo abierto.
+- **Claude** (en línea, cuesta un poco): pega una API key de console.anthropic.com. Pídele a tu mamá, papá o tutor
+  que te ayude con el pago de la cuenta. Nunca compartas la app con tu key adentro.
 
-Plan for next versions: see `PLAN.md`.
+## Para programadores
+| Carpeta / archivo | Qué hace |
+|---|---|
+| `src/index.html` | esqueleto de la página |
+| `src/css/style.css` | el tema oscuro "lab" |
+| `src/js/app.js` | pantallas, botones y atajos |
+| `src/js/english.js` | modos de inglés: completar oraciones, revisar respuestas |
+| `src/js/db.js` | guarda los términos (IndexedDB) |
+| `src/js/srs.js` | decide cuándo vuelve cada tarjeta (repetición espaciada) |
+| `src/js/ai.js` | habla con Ollama o Claude |
+| `src/js/backup.js` | respaldos automáticos y exportar |
+| `src-tauri/` | la "carcasa" de escritorio (Rust + Tauri) |
+| `tests/` | pruebas (`node tests/english-test.mjs`) |
+
+Probar sin compilar: `npm run web` y abre `http://localhost:5173`.
+Plan de mejoras: ver `PLAN.md`.
