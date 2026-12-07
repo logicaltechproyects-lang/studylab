@@ -16,6 +16,16 @@ Cada vez que Claude agregue algo nuevo, vuelve a ejecutar **INSTALAR.bat**. Tus 
 2. Settings → **Export backup**: se descarga un archivo `.json`.
 3. Abre la app nueva → Settings → **Import backup** y elige ese archivo.
 
+## Learn: aprender paso a paso (tecla `L`)
+Como Duolingo, pero de tecnología para trabajar. Eliges un **camino** (por ahora **Web for Business**)
+y sigues las lecciones en orden. Cada lección dura de 3 a 6 minutos:
+- Te explica algo corto y te pregunta mientras aprendes (opción múltiple, escribir, completar código,
+  ordenar, emparejar y **Build it**, donde escribes código de verdad y ves el resultado en vivo).
+- Si fallas, te dice por qué y la pregunta vuelve al final.
+- Ganas **XP**. Elige tu meta diaria (10–50 XP). La racha cuenta si hiciste una lección **o** repasaste tarjetas.
+- Al terminar, las palabras clave de la lección pasan a tu cuaderno como tarjetas de repaso.
+- La etiqueta **CTP** marca los temas que también ves en el colegio.
+
 ## Inglés: cómo usarlo
 - **English** (tecla `E`): escribe la palabra, su significado, el español y **una oración que la use**.
 - En cada palabra, la sección **Use it** te deja escribir tus propias oraciones. Si la IA está encendida, te las corrige.
@@ -26,17 +36,19 @@ Cada vez que Claude agregue algo nuevo, vuelve a ejecutar **INSTALAR.bat**. Tus 
 | Tecla | Acción |
 |---|---|
 | `H` | Today (inicio) |
+| `L` | Learn / siguiente lección |
 | `E` | English |
 | `N` | nuevo término |
 | `R` | repasar tarjetas |
 | `/` | buscar en el cuaderno |
 | `Space` | mostrar respuesta |
 | `Enter` | revisar lo que escribiste / aceptar la nota sugerida |
-| `1` `2` `3` `4` | Again / Hard / Good / Easy |
+| `1` `2` `3` `4` | Again / Hard / Good / Easy (en lecciones: elegir opción) |
+| `Esc` | salir de una lección |
 | `Ctrl+Enter` | guardar |
 
 ## Tus datos
-- Se guardan dentro de la app, en tu PC.
+- Se guardan dentro de la app, en tu PC (términos, tarjetas y progreso de lecciones).
 - **Respaldo automático:** cada día que abres la app se guarda una copia en
   `%APPDATA%\com.logicaltech.studylab\backups` (se conservan las últimas 14).
 - **Copia extra:** Settings → Export backup (por ejemplo, a Google Drive o una USB).
@@ -53,13 +65,17 @@ Settings → elige:
 | `src/index.html` | esqueleto de la página |
 | `src/css/style.css` | el tema oscuro "lab" |
 | `src/js/app.js` | pantallas, botones y atajos |
+| `src/js/learn.js` | reglas de Learn: progreso, desbloqueo, XP, revisar respuestas |
+| `src/js/learn-view.js` | pantallas de Learn: caminos, sendero, lección, resultados |
+| `src/js/paths/` | el contenido de los caminos (una lección = una lista de pasos) |
+| `src/js/ui.js` | ayudantes compartidos (escapar texto, avisos, voz) |
 | `src/js/english.js` | modos de inglés: completar oraciones, revisar respuestas |
 | `src/js/db.js` | guarda los términos (IndexedDB) |
 | `src/js/srs.js` | decide cuándo vuelve cada tarjeta (repetición espaciada) |
 | `src/js/ai.js` | habla con Ollama o Claude |
 | `src/js/backup.js` | respaldos automáticos y exportar |
 | `src-tauri/` | la "carcasa" de escritorio (Rust + Tauri) |
-| `tests/` | pruebas (`node tests/english-test.mjs`) |
+| `tests/` | pruebas (`node tests/learn-test.mjs`, `node tests/english-test.mjs`) |
 
 Probar sin compilar: `npm run web` y abre `http://localhost:5173`.
 Plan de mejoras: ver `PLAN.md`.

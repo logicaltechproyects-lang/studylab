@@ -22,12 +22,23 @@ repetición espaciada, exportar/importar.
 - **Use it**: escribir tus propias oraciones; la IA las corrige y te da una versión mejor.
 - Tarjetas de inglés en 3 modos: qué significa / escribe la palabra / completa la oración.
 
-### v3 — Más inglés (siguiente)
-- **Listening:** la app dice una oración y tú la escribes (dictado).
-- **Collocations y phrasal verbs:** guardar con qué palabras va cada una ("make a decision", no "do a decision").
-- **Lectura técnica:** pegar un texto (documentación, artículo) y tocar palabras para agregarlas al cuaderno.
-- Mazos iniciales opcionales: 100 palabras de informática en inglés y verbos irregulares.
-- Nivel por palabra (B1, B2, C1) y filtro por nivel.
+### ✅ v3 — Learn: caminos tipo Duolingo (hecho, 2026-12-07)
+Para aprender tecnología **para trabajar** (y de paso lo del colegio). Ideas tomadas de Duolingo, roadmap.sh,
+Oppia, freeCodeCamp, WordPecker y Anki. Diseño: `docs/superpowers/specs/2026-12-07-learn-paths-design.md`.
+- Mapa de caminos + sendero de lecciones que se desbloquean en orden.
+- 7 tipos de ejercicio: explicación, opción, escribir, completar código, ordenar, emparejar y **Build it**
+  (editor con vista previa en vivo o pruebas de JavaScript).
+- Si fallas, se explica el porqué y la pregunta vuelve al final. XP, meta diaria, gráfico semanal y racha.
+- Los términos de cada lección pasan solos al cuaderno y a las tarjetas. Etiqueta **CTP** si coincide con el colegio.
+- Primer camino: **Web for Business** (6 unidades, 18 lecciones): de cómo funciona la web a publicar y vender un catálogo.
+- El progreso entra en los respaldos.
+
+### Siguiente: más caminos + lecciones con IA
+- Botón **"Quiero aprender sobre…"**: la IA (Ollama o Claude) arma una lección con los mismos ejercicios.
+- Caminos nuevos (ya aparecen como "coming soon"): **Automation**, **AI for Work**, **Networks**,
+  **Hardware & PCs**, **Tech English**.
+- "Test out": examen para saltarse una unidad que ya sabes.
+- (La antigua v3 de inglés quedó descartada.)
 
 ### v4 — Notas de clase
 Apuntes en Markdown con bloques de código, imágenes, búsqueda y enlaces a términos (`[[API]]`).

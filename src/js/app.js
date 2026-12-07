@@ -5,7 +5,9 @@ import { getAllTerms, getTerm, saveTerm, deleteTerm, replaceAll } from "./db.js"
 import { newCard, review, isDue, previewInterval } from "./srs.js";
 import { aiFill, aiCheckSentence, aiOn, loadSettings, saveSettings } from "./ai.js";
 import { POS, isEnglish, findWord, makeCloze, checkAnswer, pickMode, sentenceFor } from "./english.js";
-import { isDesktop, autoBackup, exportBackup, backupFolder, today } from "./backup.js";
+import { isDesktop, autoBackup, exportBackup, backupFolder, today, restoreExtra } from "./backup.js";
+import { esc, uid, speak, toast } from "./ui.js";
+import { viewLearn, viewPath, viewLesson, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
 
 export const SUBJECTS = [
   "Programming", "Hardware & Software", "Tools", "Networks", "AI",
@@ -23,38 +25,11 @@ const app = document.getElementById("app");
 
 // ---------- helpers ----------
 
-// ALWAYS escape text before putting it in HTML. Otherwise a term like "<script>"
-// would run as code. This is a basic security rule (XSS).
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => (
-    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
-  ));
-}
-
 // Show a sentence with the word highlighted: "I <mark>deployed</mark> the app".
 function highlight(sentence, word) {
   const c = makeCloze(sentence, word);
   if (!c) return esc(sentence);
   return `${esc(c.before)}<mark>${esc(c.answer)}</mark>${esc(c.after)}`;
-}
-
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-
-function speak(text, lang = "en-US") {
-  if (!("speechSynthesis" in window) || !text) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  u.rate = 0.9;
-  speechSynthesis.speak(u);
-}
-
-function toast(msg, kind = "ok") {
-  const t = document.createElement("div");
-  t.className = `toast ${kind}`;
-  t.textContent = msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3200);
 }
 
 const SPEAKER = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
@@ -82,13 +57,16 @@ function logReview() {
 
 const reviewedToday = () => readLog()[today()] || 0;
 
-// Streak = how many days in a row you reviewed at least one card.
+// Streak = how many days in a row you studied (reviewed a card or did a lesson).
 function streak() {
+  // A day counts if you reviewed cards OR earned XP in a lesson.
   const log = readLog();
+  const xp = xpDays();
+  const active = (date) => !!log[date] || xp.has(date);
   const d = new Date();
-  if (!log[today()]) d.setDate(d.getDate() - 1); // today not done yet: count from yesterday
+  if (!active(today())) d.setDate(d.getDate() - 1); // today not done yet: count from yesterday
   let n = 0;
-  while (log[d.toLocaleDateString("en-CA")]) { n++; d.setDate(d.getDate() - 1); }
+  while (active(d.toLocaleDateString("en-CA"))) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 
@@ -98,15 +76,23 @@ async function updateSidebar() {
   badge.hidden = !due;
   badge.textContent = due;
   const s = streak();
+  const studied = reviewedToday() || xpDays().has(today());
   const el = document.getElementById("streak");
   el.className = `streak ${s ? "" : "off"}`;
-  el.innerHTML = `<b>${s}</b><span>${s === 1 ? "day" : "days"} in a row<br>${reviewedToday() ? "done today ✓" : "review today to keep it"}</span>`;
+  el.innerHTML = `<b>${s}</b><span>${s === 1 ? "day" : "days"} in a row<br>${studied ? "done today ✓" : "study today to keep it"}</span>`;
+  document.getElementById("goal").innerHTML = sideGoal();
 }
 
 // ---------- router ----------
 
+// Learn screens live in learn-view.js; they get the page and a way to refresh the sidebar.
+const hooks = { updateSidebar: () => updateSidebar() };
+
 const routes = {
   home: viewHome,
+  learn: () => viewLearn(app, hooks),
+  path: (id) => viewPath(app, hooks, id),
+  lesson: (id) => viewLesson(app, hooks, id),
   english: viewEnglish,
   notebook: viewNotebook,
   term: viewTerm,
@@ -119,8 +105,11 @@ const routes = {
 async function router() {
   const [name = "home", ...params] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   const view = routes[name] || viewHome;
-  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === name));
+  const navName = name === "path" ? "learn" : name;
+  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
   document.onkeydown = null; // each view sets its own shortcuts
+  document.body.classList.remove("focus"); // the lesson player hides the sidebar
+  document.getElementById("foot")?.remove(); // leftover lesson footer
   await view(...params);
   app.classList.remove("enter");
   void app.offsetWidth; // restart the fade-in animation
@@ -172,8 +161,9 @@ async function viewHome() {
         <div class="stat good"><b>${reviewedToday()}</b><span>Reviewed today</span></div>
         <div class="stat"><b>${words.length}</b><span>English words</span></div>
       </div>
+      ${learnHomeCard()}
       <div class="row">
-        <a class="btn primary" href="#/review">Review ${due.length} cards <kbd>R</kbd></a>
+        <a class="btn ${due.length ? "primary" : ""}" href="#/review">Review ${due.length} cards <kbd>R</kbd></a>
         <a class="btn" href="#/english">Aa New English word <kbd>E</kbd></a>
         <a class="btn" href="#/add">+ New term <kbd>N</kbd></a>
       </div>
@@ -800,7 +790,7 @@ async function viewSettings() {
 
     <section class="card">
       <h2>Keyboard shortcuts</h2>
-      <p><kbd>H</kbd> today · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
+      <p><kbd>H</kbd> today · <kbd>L</kbd> learn / next lesson · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
         <kbd>Space</kbd> show answer · <kbd>Enter</kbd> check / accept suggested grade · <kbd>1</kbd>–<kbd>4</kbd> grade ·
         <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save</p>
     </section>
@@ -847,6 +837,7 @@ async function viewSettings() {
       if (data.app !== "studylab" || !Array.isArray(data.terms)) throw new Error("This is not a StudyLab backup.");
       if (!confirm(`Replace your ${count} terms with ${data.terms.length} terms from the backup?`)) return;
       await replaceAll(data.terms.filter((t) => t && t.id && t.term && t.card));
+      restoreExtra(data); // lesson progress and review history (backups from v3 on)
       toast("Backup imported");
       router();
     } catch (err) {
@@ -862,6 +853,7 @@ document.addEventListener("keydown", (e) => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "n") location.hash = "#/add";
+  else if (k === "l") location.hash = document.querySelector("a.continue")?.getAttribute("href") || "#/learn";
   else if (k === "r") location.hash = "#/review";
   else if (k === "e") location.hash = "#/english";
   else if (k === "h") location.hash = "#/home";

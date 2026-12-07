@@ -12,9 +12,25 @@ const DIR = "backups";
 
 export const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
+// Besides the terms, the backup keeps your lesson progress and review history.
+const EXTRA_KEYS = ["studylab.learn", "studylab.reviewLog"];
+
 export async function backupJson() {
-  const data = { app: "studylab", version: 2, exportedAt: new Date().toISOString(), terms: await getAllTerms() };
+  const extra = {};
+  for (const k of EXTRA_KEYS) {
+    const v = localStorage.getItem(k);
+    if (v) extra[k] = v;
+  }
+  const data = { app: "studylab", version: 3, exportedAt: new Date().toISOString(), terms: await getAllTerms(), extra };
   return JSON.stringify(data, null, 2);
+}
+
+// Used by "Import backup": puts the progress back (old backups don't have it, that's fine).
+export function restoreExtra(data) {
+  if (!data || typeof data.extra !== "object" || !data.extra) return;
+  for (const k of EXTRA_KEYS) {
+    if (typeof data.extra[k] === "string") localStorage.setItem(k, data.extra[k]);
+  }
 }
 
 function baseDir() {
