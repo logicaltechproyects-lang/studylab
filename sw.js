@@ -1,0 +1,36 @@
+// sw.js — Service Worker: saves the app files so StudyLab opens even without internet.
+// When you change the app, increase VERSION so the browser downloads the new files.
+
+const VERSION = "studylab-v3";
+const FILES = [
+  "./", "./index.html", "./css/style.css",
+  "./js/app.js", "./js/db.js", "./js/srs.js", "./js/ai.js",
+  "./manifest.webmanifest", "./icons/icon.svg",
+];
+
+self.addEventListener("install", (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+  );
+  self.clients.claim();
+});
+
+// "Network first": try the newest file; if offline, use the saved copy.
+self.addEventListener("fetch", (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET" || url.origin !== location.origin) return; // AI calls go straight to the network
+  e.respondWith(
+    fetch(e.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(VERSION).then((c) => c.put(e.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(e.request))
+  );
+});

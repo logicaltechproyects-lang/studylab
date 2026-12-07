@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyLab</title>
+  <meta name="theme-color" content="#0d1117">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="#/home"><span class="mark"></span>StudyLab</a>
+    <nav>
+      <a href="#/home">Home</a>
+      <a href="#/notebook">Notebook</a>
+      <a href="#/review">Review</a>
+      <a href="#/add">New term</a>
+      <a href="#/settings">Settings</a>
+    </nav>
+  </header>
+
+  <main id="app"><p class="muted">Loading…</p></main>
+
+  <!-- type="module" lets us use import/export between our JS files -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

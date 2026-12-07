@@ -1,0 +1,22 @@
+import { chromium } from "playwright-core";
+const URL = "http://localhost:5173/index.html";
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+const page = await (await browser.newContext()).newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await page.goto(URL + "#/settings");
+await page.selectOption("[name=provider]", "ollama");
+await page.click("button[type=submit]");
+await page.goto(URL + "#/add");
+await page.fill("[name=term]", "firewall");
+await page.selectOption("[name=subject]", "Networks");
+const t0 = Date.now();
+await page.click("#aiBtn");
+await page.waitForFunction(() => /done|^$/.test(document.getElementById("aiStatus").textContent.trim()) && !document.getElementById("aiBtn").disabled, null, { timeout: 180000 });
+console.log("seconds:", ((Date.now() - t0) / 1000).toFixed(1));
+for (const f of ["definition", "translation", "definitionEs", "example", "related", "questions"])
+  console.log(f.padEnd(13), "|", (await page.inputValue(`[name=${f}]`)).replace(/\n/g, " / "));
+const toast = await page.locator(".toast").allInnerTexts();
+if (toast.length) console.log("toast:", toast.join(" | "));
+console.log(errors.length ? "ERRORS: " + errors.join("; ") : "no JS errors");
+await browser.close();
