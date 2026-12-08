@@ -1,0 +1,3 @@
+*.wasm binary
+*.zip binary
+src/vendor/pyodide/* -diff
