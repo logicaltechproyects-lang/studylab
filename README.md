@@ -16,6 +16,15 @@ Cada vez que Claude agregue algo nuevo, vuelve a ejecutar **INSTALAR.bat**. Tus 
 2. Settings → **Export backup**: se descarga un archivo `.json`.
 3. Abre la app nueva → Settings → **Import backup** y elige ese archivo.
 
+## Cómo está organizada (5 secciones)
+| Sección | Qué hay | Tecla |
+|---|---|---|
+| **Today** | Tu plan del día (lección, repaso, aplicar), tu meta, tu hábito y tus habilidades | `H` |
+| **Learn** | 11 caminos: ruta principal + electivos, lecciones en orden, proyectos finales | `L` |
+| **Practice** | Repasar tarjetas y practicar palabras en inglés | `R` |
+| **Knowledge** | Cuaderno, Brain (mapa 3D/2D) y Portafolio | `K` |
+| **Settings** | IA, respaldos y atajos | |
+
 ## Learn: aprender paso a paso (tecla `L`)
 Como Duolingo, pero de tecnología para trabajar. Eliges un **camino** (por ahora **Web for Business**)
 y sigues las lecciones en orden. Cada lección dura de 3 a 6 minutos:

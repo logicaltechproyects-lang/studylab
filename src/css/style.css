@@ -843,6 +843,10 @@ nav a { padding: .62rem .75rem; }
 .skill .bar span { background: var(--c); }
 .pathcard .bar span { background: var(--c); }
 
+.goal-line { display: inline-flex; align-items: center; gap: .5rem; margin: .8rem 0 0; padding: .45rem .8rem; border-radius: 10px;
+  background: rgba(61, 252, 180, .08); border: 1px solid rgba(61, 252, 180, .3); color: var(--text); font-weight: 500; }
+.goal-line .i { color: var(--accent); }
+
 /* ---------- toast messages ---------- */
 .toast {
   position: fixed; bottom: 1.5rem; left: calc(50% + var(--side) / 2); transform: translateX(-50%);

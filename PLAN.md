@@ -44,6 +44,19 @@ Une el plan original (materias del 2026-12-06) con los caminos nuevos. Los que n
 Orden sugerido: Hardware & Software y Networks, luego Cybersecurity, luego Automation y AI for Work; Tech English en paralelo.
 Los módulos del plan original (Python, binario/hexadecimal, terminal, exámenes) van como ejercicios dentro de los caminos.
 
+### [hecho] v3.3 a 3.5 — Cuatro rondas de crítica externa (2026-12-07)
+Críticas de ChatGPT y Perplexity en `docs/critica-*.md`. Resultado final: 8,5/10.
+- 48 lecciones en los 11 caminos; ruta principal (Web → Programming → Developer Tools → AI) y electivos.
+- Navegación de 5 secciones: Today, Learn, Practice, Knowledge, Settings.
+- Diagnóstico inicial, plan del día de 3 pasos, calendario de hábito, meta visible.
+- Niveles con criterios (Mastered exige el proyecto), proyecto final con "cómo venderlo", portafolio con reflexión.
+- Pistas cuando el código falla, logo nuevo, íconos Lucide, Brain 2D/3D.
+
+### Próxima versión (recomendado por las críticas)
+- Modo empleo: cada proyecto como entregable verificable (brief, presupuesto, sitio, código con pruebas) y página de portafolio con capturas.
+- Tarjetas de aplicación (casos de negocio) además de las de definición.
+- Mapa de dependencias entre temas en Brain.
+
 ### Siguiente: navegador con filtro de herramientas
 - Pestaña de navegación (motor de Edge/Chromium) que reúna y filtre top skills, plugins y herramientas.
 

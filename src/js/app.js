@@ -210,6 +210,7 @@ async function viewHome() {
       <p class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
       <h1>${greeting()}.</h1>
       <p class="muted lead">${studiedToday && !due.length ? "Today's plan is done. Good work." : "Here is your plan for today. Three steps, about 15 minutes."}</p>
+      ${goalLine()}
     </section>
 
     ${welcome ? onboardingHtml() : ""}
@@ -235,6 +236,17 @@ async function viewHome() {
       <ul class="term-list">${recent.map(termRow).join("")}</ul>` : ""}
   `;
   bindOnboarding();
+}
+
+// One clear goal on top of Today, from the first-run diagnosis.
+function goalLine() {
+  let pr = null;
+  try { pr = JSON.parse(localStorage.getItem("studylab.profile") || "null"); } catch { /* ignore */ }
+  if (!pr) return "";
+  const text = { work: "Your goal: land your first web client in 12 weeks.",
+    school: "Your goal: master the CTP topics this year — with real practice.",
+    both: "Your goal: do well in the CTP and land your first web client." }[pr.goal];
+  return text ? `<p class="goal-line">${icon("target", 16)} ${text}</p>` : "";
 }
 
 // ---------- first-run diagnosis: 3 questions → where to start ----------
