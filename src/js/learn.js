@@ -105,7 +105,16 @@ export function weekXp(progress, now = new Date()) {
 // ---------- checking answers ----------
 
 // "type" steps: same rules as English cards (one typo allowed in long words).
-export const checkTyped = (input, answers) => checkAnswer(input, answers);
+// Numbers must be exact (a "typo" in 15000 is a different number).
+const isNumberAnswer = (a) => /^[\d\s.,₡$%-]+$/.test(String(a).trim());
+const digits = (s) => String(s || "").replace(/[^\d-]/g, "");
+export function checkTyped(input, answers) {
+  if (answers.length && answers.every(isNumberAnswer)) {
+    const x = digits(input);
+    return x && answers.some((a) => digits(a) === x) ? "right" : "wrong";
+  }
+  return checkAnswer(input, answers);
+}
 
 // "fill" steps (code): exact, but spaces and capital letters don't matter.
 const squash = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
@@ -151,7 +160,7 @@ export const isQuestion = (step) => step.type !== "learn";
 // ---------- checking NEW lessons (made by Claude every day) ----------
 
 const STEP_TYPES = ["learn", "choice", "type", "fill", "order", "match", "build"];
-export const SUBJECTS_OK = ["Programming", "Hardware & Software", "Tools", "Networks", "AI", "Math", "English", "Economy", "Other"];
+export const SUBJECTS_OK = ["Programming", "Hardware & Software", "Tools", "Networks", "Security", "AI", "Math", "English", "Economy", "Other"];
 
 // Returns a list of problems. An empty list means the lesson is OK.
 // The tests use it too, so built-in lessons and new lessons follow the same rules.
@@ -243,4 +252,21 @@ export function mergePack(paths, pack) {
   let unit = path.units.find((u) => u.id === pack.unit.id);
   if (!unit) { unit = { id: pack.unit.id, title: pack.unit.title, es: pack.unit.es || "", lessons: [] }; path.units.push(unit); }
   unit.lessons.push({ ...pack.lesson, fromInbox: true });
+}
+
+// ---------- mastery level of a path (inspired by Khan Academy) ----------
+// Based on real competence: lessons finished AND how well you did them (fewest mistakes).
+export const LEVELS = ["Not started", "Beginner", "Familiar", "Proficient", "Mastered"];
+export function masteryLevel(path, progress) {
+  const list = allLessons(path);
+  if (!list.length) return { level: 0, name: LEVELS[0], pct: 0 };
+  const done = list.filter((l) => progress.done[l.id]);
+  const pct = Math.round((done.length / list.length) * 100);
+  const clean = done.filter((l) => (progress.done[l.id].best ?? 9) <= 1).length; // 0-1 mistakes
+  let level = 0;
+  if (done.length) level = 1;
+  if (pct >= 34) level = 2;
+  if (pct >= 67) level = 3;
+  if (pct === 100 && clean / list.length >= 0.8) level = 4;
+  return { level, name: LEVELS[level], pct };
 }

@@ -6,7 +6,10 @@ import { newCard, review, isDue, previewInterval } from "./srs.js";
 import { aiFill, aiCheckSentence, aiOn, loadSettings, saveSettings } from "./ai.js";
 import { POS, isEnglish, findWord, makeCloze, checkAnswer, pickMode, sentenceFor } from "./english.js";
 import { isDesktop, autoBackup, exportBackup, backupFolder, today, restoreExtra } from "./backup.js";
-import { esc, uid, speak, toast } from "./ui.js";
+import { esc, uid, speak, toast, navHtml, subnavHtml, SECTION_OF } from "./ui.js";
+import { icon } from "./icons.js";
+import { PATHS } from "./paths/index.js";
+import { loadProgress, nextLesson, masteryLevel, xpToday, allLessons } from "./learn.js";
 import { viewLearn, viewPath, viewLesson, viewPreview, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
 import { loadContent, inboxCount, restoreApproved } from "./content.js";
 import { viewBrain, refreshBrainFile } from "./brain-view.js";
@@ -14,7 +17,7 @@ import { SUBJECT_COLORS } from "./brain.js";
 
 export const SUBJECTS = [
   "Programming", "Hardware & Software", "Tools", "Networks", "AI",
-  "Math", "English", "Economy", "Other",
+  "Security", "Math", "English", "Economy", "Other",
 ];
 
 // One color per subject (used in tiles, tags and the Brain).
@@ -64,8 +67,15 @@ function streak() {
   const active = (date) => !!log[date] || xp.has(date);
   const d = new Date();
   if (!active(today())) d.setDate(d.getDate() - 1); // today not done yet: count from yesterday
+  // One rest day per 7 days doesn't break the streak (like Duolingo's streak freeze, but automatic).
   let n = 0;
-  while (active(d.toLocaleDateString("en-CA"))) { n++; d.setDate(d.getDate() - 1); }
+  let lastRest = -99;
+  for (let i = 0; i < 3650; i++) {
+    if (active(d.toLocaleDateString("en-CA"))) n++;
+    else if (n > 0 && i - lastRest > 7) lastRest = i;
+    else break;
+    d.setDate(d.getDate() - 1);
+  }
   return n;
 }
 
@@ -78,7 +88,7 @@ async function updateSidebar() {
   const studied = reviewedToday() || xpDays().has(today());
   const el = document.getElementById("streak");
   el.className = `streak ${s ? "" : "off"}`;
-  el.innerHTML = `<b>${s}</b><span>${s === 1 ? "day" : "days"} in a row<br>${studied ? "done today ✓" : "study today to keep it"}</span>`;
+  el.innerHTML = `<b>${s}</b><span>${s === 1 ? "day" : "days"} in a row<br>${studied ? "done today ✓" : "1 rest day a week is OK"}</span>`;
   document.getElementById("goal").innerHTML = sideGoal();
   const inbox = await inboxCount();
   const ib = document.getElementById("inboxBadge");
@@ -110,13 +120,14 @@ const routes = {
 async function router() {
   const [name = "home", ...params] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   const view = routes[name] || viewHome;
-  const navName = ["path", "preview"].includes(name) ? "learn" : name;
-  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
+  const section = SECTION_OF[name] || "home";
+  document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === section));
   document.onkeydown = null; // each view sets its own shortcuts
   document.body.classList.remove("focus", "brain-mode"); // lesson player and Brain change the layout
   if (window.__viewCleanup) { window.__viewCleanup(); window.__viewCleanup = null; } // e.g. stop the 3D engine
   document.getElementById("foot")?.remove(); // leftover lesson footer
   await view(...params);
+  if (name !== "brain") app.insertAdjacentHTML("afterbegin", subnavHtml(name)); // tabs of Practice / Knowledge
   app.classList.remove("enter");
   void app.offsetWidth; // restart the fade-in animation
   app.classList.add("enter");
@@ -136,59 +147,85 @@ function greeting() {
 async function viewHome() {
   const terms = await getAllTerms();
   const due = terms.filter((t) => isDue(t.card));
-  const words = terms.filter(isEnglish);
-  const recent = [...terms].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+  const recent = [...terms].sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
+  const prog = loadProgress();
+  const xp = xpToday(prog);
+  const inbox = await inboxCount();
+  const next = PATHS.map((p) => ({ p, l: nextLesson(p, prog) })).find((x) => x.l);
+  const studiedToday = xp > 0;
+  const reviewedNow = reviewedToday();
 
-  const tiles = SUBJECTS.map((s) => {
-    const list = terms.filter((t) => t.subject === s);
-    if (!list.length) return "";
-    const d = list.filter((t) => isDue(t.card)).length;
-    const learned = list.filter((t) => t.card.interval >= 6).length;
-    const pct = Math.round((learned / list.length) * 100);
-    const href = s === "English" ? "#/english" : `#/notebook/${encodeURIComponent(s)}`;
-    return `
-      <a class="tile" href="${href}" style="--c:${color(s)}">
-        <span class="tile-name">${esc(s)}</span>
-        <span class="muted small">${list.length} terms · ${d} due</span>
-        <span class="bar"><span style="width:${pct}%"></span></span>
-        <span class="muted small">${pct}% learned</span>
-      </a>`;
+  // Today's plan: three clear steps (learn → practice → decide).
+  const step = (n, done, title, text, href, cta) => `
+    <a class="plan-step ${done ? "done" : ""}" href="${href}">
+      <span class="plan-n">${done ? icon("check", 16) : n}</span>
+      <span class="plan-text"><b>${title}</b><span class="muted small">${text}</span></span>
+      <span class="plan-cta">${done ? "Done" : cta} ${icon("chevron-right", 16)}</span>
+    </a>`;
+  const plan = [
+    step(1, studiedToday, "Learn something new",
+      next ? `${esc(next.p.title)} · ${esc(next.l.title)} · ${next.l.minutes} min` : "You finished every lesson",
+      next ? `#/lesson/${next.l.id}` : "#/learn", "Start lesson"),
+    step(2, !due.length, "Review your cards",
+      due.length ? `${due.length} ${due.length === 1 ? "card is" : "cards are"} ready — about ${Math.max(1, Math.round(due.length / 6))} min`
+        : reviewedNow ? `${reviewedNow} reviewed today` : "Nothing due right now",
+      "#/review", "Review"),
+    step(3, !inbox, "Check new material",
+      inbox ? `${inbox} ${inbox === 1 ? "item waits" : "items wait"} for your OK in Learn` : "Nothing waiting",
+      "#/learn", "Open inbox"),
+  ].join("");
+
+  // Skills: your level in each path you started (competence, not just XP).
+  const started = PATHS.filter((p) => allLessons(p).some((l) => prog.done[l.id]));
+  const skillList = (started.length ? started : PATHS.slice(0, 4)).map((p) => {
+    const m = masteryLevel(p, prog);
+    return `<a class="skill" href="#/path/${p.id}" style="--c:${p.color}">
+      <span class="skill-top"><span class="path-ico sm">${esc(p.icon)}</span><b>${esc(p.title)}</b></span>
+      <span class="lvl lvl-${m.level}">${m.name}</span>
+      <span class="bar"><span style="width:${m.pct}%"></span></span>
+    </a>`;
   }).join("");
 
+  const welcome = !localStorage.getItem("studylab.welcomed");
+
   app.innerHTML = `
-    <section class="hero">
+    <section class="hero home-hero">
       <p class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
-      <h1>${greeting()}.<br>${due.length
-        ? `You have <span class="accent">${due.length} ${due.length === 1 ? "card" : "cards"}</span> to review.`
-        : `<span class="accent">All caught up.</span>`}</h1>
-      <div class="stats">
-        <div class="stat"><b>${terms.length}</b><span>Terms in your notebook</span></div>
-        <div class="stat ${due.length ? "hot" : ""}"><b>${due.length}</b><span>Due for review</span></div>
-        <div class="stat good"><b>${reviewedToday()}</b><span>Reviewed today</span></div>
-        <div class="stat"><b>${words.length}</b><span>English words</span></div>
-      </div>
-      ${learnHomeCard()}
-      <div class="row">
-        <a class="btn ${due.length ? "primary" : ""}" href="#/review">Review ${due.length} cards <kbd>R</kbd></a>
-        <a class="btn" href="#/english">Aa New English word <kbd>E</kbd></a>
-        <a class="btn" href="#/add">+ New term <kbd>N</kbd></a>
-      </div>
+      <h1>${greeting()}.</h1>
+      <p class="muted lead">${studiedToday && !due.length ? "Today's plan is done. Good work." : "Here is your plan for today. Three steps, about 15 minutes."}</p>
     </section>
 
-    ${terms.length === 0 ? `
-      <section class="card empty">
-        <p class="big">&gt;_</p>
-        <h2>Start here</h2>
-        <p>Learned a new word in class today? Write it down and the app turns it into a flashcard.</p>
-        <p class="muted">Learning English? Go to <b>English</b>: write the word, what it means and a sentence that uses it.</p>
-        <div class="row"><a class="btn primary" href="#/english">Add an English word</a><a class="btn" href="#/add">Add a term</a></div>
-        <p class="muted small">Coming from the browser version? Settings → Import backup.</p>
-      </section>` : `
-      <h2 class="section-title">Subjects</h2>
-      <div class="tiles">${tiles}</div>
-      <h2 class="section-title">Recently added <a href="#/notebook">See all →</a></h2>
-      <ul class="term-list">${recent.map(termRow).join("")}</ul>`}
+    ${welcome ? `
+      <section class="card welcome">
+        <div>
+          <h2>Welcome to StudyLab</h2>
+          <p class="muted">Everything is organized in four places:</p>
+          <ul class="welcome-list">
+            <li>${icon("graduation-cap")}<span><b>Learn</b> — short lessons in order, in 11 paths. Each path ends with a real project.</span></li>
+            <li>${icon("rotate-ccw")}<span><b>Practice</b> — your flashcards come back right before you forget them.</span></li>
+            <li>${icon("brain-circuit")}<span><b>Knowledge</b> — every word you learned, and your Brain: a 3D map of it all.</span></li>
+            <li>${icon("house")}<span><b>Today</b> — this page: what to do now.</span></li>
+          </ul>
+        </div>
+        <button class="btn primary" id="gotit">Got it</button>
+      </section>` : ""}
+
+    <section class="plan card">
+      <div class="plan-head"><h2>Today's plan</h2><span class="muted small mono">${xp}/${prog.goal} XP today</span></div>
+      ${plan}
+    </section>
+
+    <h2 class="section-title">${started.length ? "Your skills" : "Start with one of these"} <a href="#/learn">All paths →</a></h2>
+    <div class="skills">${skillList}</div>
+
+    ${recent.length ? `
+      <h2 class="section-title">Recently learned <a href="#/notebook">Notebook →</a></h2>
+      <ul class="term-list">${recent.map(termRow).join("")}</ul>` : ""}
   `;
+  document.getElementById("gotit")?.addEventListener("click", () => {
+    localStorage.setItem("studylab.welcomed", "1");
+    document.querySelector(".welcome").remove();
+  });
 }
 
 function termRow(t) {
@@ -796,7 +833,7 @@ async function viewSettings() {
 
     <section class="card">
       <h2>Keyboard shortcuts</h2>
-      <p><kbd>H</kbd> today · <kbd>L</kbd> learn / next lesson · <kbd>B</kbd> brain · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
+      <p><kbd>H</kbd> today · <kbd>L</kbd> learn / next lesson · <kbd>K</kbd> knowledge · <kbd>B</kbd> brain · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
         <kbd>Space</kbd> show answer · <kbd>Enter</kbd> check / accept suggested grade · <kbd>1</kbd>–<kbd>4</kbd> grade ·
         <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save</p>
     </section>
@@ -861,6 +898,7 @@ document.addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
   if (k === "n") location.hash = "#/add";
   else if (k === "b") location.hash = "#/brain";
+  else if (k === "k") location.hash = "#/notebook";
   else if (k === "l") location.hash = document.querySelector("a.continue")?.getAttribute("href") || "#/learn";
   else if (k === "r") location.hash = "#/review";
   else if (k === "e") location.hash = "#/english";
@@ -874,6 +912,8 @@ document.addEventListener("keydown", (e) => {
 if (!isDesktop() && "serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {}); // offline mode is a bonus, not required
 }
+document.getElementById("nav").innerHTML = navHtml();
+
 // First add the lessons you approved, then show the screen.
 loadContent().finally(() => {
   router();

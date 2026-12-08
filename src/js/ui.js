@@ -1,3 +1,5 @@
+import { icon } from "./icons.js";
+
 // ui.js — small helpers used by every screen.
 
 // ALWAYS escape text before putting it in HTML. Otherwise a term like "<script>"
@@ -37,4 +39,50 @@ export function toast(msg, kind = "ok") {
   t.textContent = msg;
   document.body.appendChild(t);
   setTimeout(() => t.remove(), 3200);
+}
+
+// ---------- navigation: 5 sections, some with tabs inside ----------
+
+export const NAV = [
+  { id: "home", label: "Today", href: "#/home", icon: "house", key: "H", hint: "Your plan for today" },
+  { id: "learn", label: "Learn", href: "#/learn", icon: "graduation-cap", key: "L", hint: "Paths and lessons", badge: "inboxBadge" },
+  { id: "practice", label: "Practice", href: "#/review", icon: "rotate-ccw", key: "R", hint: "Review cards and English", badge: "dueBadge" },
+  { id: "knowledge", label: "Knowledge", href: "#/notebook", icon: "brain-circuit", key: "K", hint: "Notebook and Brain" },
+  { id: "settings", label: "Settings", href: "#/settings", icon: "settings", hint: "AI, backups, shortcuts" },
+];
+
+// Which section each screen belongs to.
+export const SECTION_OF = {
+  home: "home", learn: "learn", path: "learn", lesson: "learn", preview: "learn",
+  review: "practice", english: "practice",
+  notebook: "knowledge", brain: "knowledge", add: "knowledge", edit: "knowledge", term: "knowledge",
+  settings: "settings",
+};
+
+const TABS = {
+  practice: [
+    { id: "review", label: "Review cards", href: "#/review", icon: "rotate-ccw" },
+    { id: "english", label: "English words", href: "#/english", icon: "languages" },
+  ],
+  knowledge: [
+    { id: "notebook", label: "Notebook", href: "#/notebook", icon: "notebook-text" },
+    { id: "brain", label: "Brain", href: "#/brain", icon: "brain-circuit" },
+    { id: "add", label: "New term", href: "#/add", icon: "plus" },
+  ],
+};
+
+export function navHtml() {
+  return NAV.map((n) => `
+    <a href="${n.href}" data-route="${n.id}" title="${n.hint}">${icon(n.icon, 18, "ico")}<span>${n.label}</span>
+      ${n.badge ? `<span class="badge ${n.badge === "inboxBadge" ? "new" : ""}" id="${n.badge}" hidden></span>` : ""}
+      ${n.key ? `<kbd>${n.key}</kbd>` : ""}</a>`).join("");
+}
+
+// The tabs shown at the top of Practice and Knowledge.
+export function subnavHtml(screen) {
+  const tabs = TABS[SECTION_OF[screen]];
+  if (!tabs) return "";
+  const active = screen === "term" || screen === "edit" ? "notebook" : screen;
+  return `<div class="subnav">${tabs.map((t) => `
+    <a href="${t.href}" class="${t.id === active ? "active" : ""}">${icon(t.icon, 15)}${t.label}</a>`).join("")}</div>`;
 }

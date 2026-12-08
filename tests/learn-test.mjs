@@ -11,7 +11,7 @@ let fails = 0;
 const ok = (cond, msg) => { if (!cond) fails++; if (!cond || process.env.VERBOSE) console.log((cond ? "PASS " : "FAIL ") + msg); };
 
 // ---------- 1. content ----------
-const SUBJECTS = ["Programming", "Hardware & Software", "Tools", "Networks", "AI", "Math", "English", "Economy", "Other"];
+const SUBJECTS = ["Programming", "Hardware & Software", "Tools", "Networks", "Security", "AI", "Math", "English", "Economy", "Other"];
 const ids = new Set();
 let steps = 0;
 for (const path of PATHS.filter((p) => !p.soon)) {
@@ -88,6 +88,7 @@ ok(checkFill(" HREF ", ["href"]), "fill ignores spaces and capitals");
 ok(!checkFill("", ["href"]), "fill: empty is wrong");
 ok(checkOrder(["a", "b"], ["a", "b"]) && !checkOrder(["b", "a"], ["a", "b"]), "order check");
 ok(checkTyped("shop.co", ["shop.com"]) === "almost", "typed: one typo = almost");
+ok(checkTyped("15001", ["15000"]) === "wrong" && checkTyped("₡15 000", ["15000"]) === "right", "typed numbers must be exact");
 ok(runChecks("<h1>Hi</h1>", [{ re: "<h1>", msg: "x" }, { re: "<p>", msg: "need p" }])[0] === "need p", "build checks report what is missing");
 ok(runJsTests("function f(){ throw new Error('boom') }", [{ call: "f()", expect: 1 }])[0].error === "boom", "js tests catch errors");
 const sh = shuffle([1, 2, 3, 4], () => 0.99);
@@ -107,10 +108,11 @@ mergePack(paths2, pack);
 ok(paths2[0].units.at(-1).lessons[0].id === "web-7-1", "approved lesson goes into a new unit at the end");
 mergePack(paths2, { kind: "lesson", pathId: "web", unit: { id: "web-u7", title: "Extra" }, lesson: { ...draft, id: "web-7-2" } });
 ok(paths2[0].units.at(-1).lessons.length === 2, "second lesson joins the same unit");
-mergePack(paths2, { kind: "path", path: { id: "auto", title: "Automation", es: "Automatización", goal: "x" } });
-mergePack(paths2, { kind: "lesson", pathId: "auto", unit: { id: "auto-u1", title: "Basics" }, lesson: { ...draft, id: "auto-1-1" } });
-const auto = paths2.find((p) => p.id === "auto");
-ok(!auto.soon && auto.units[0].lessons.length === 1, "a coming-soon path opens with its first lesson");
+paths2.push({ id: "future", title: "Future", es: "Futuro", goal: "x", soon: true });
+mergePack(paths2, { kind: "path", path: { id: "future", title: "Future", es: "Futuro", goal: "x" } });
+mergePack(paths2, { kind: "lesson", pathId: "future", unit: { id: "future-u1", title: "Basics" }, lesson: { ...draft, id: "future-1-1" } });
+const fut = paths2.find((p) => p.id === "future");
+ok(!fut.soon && fut.units[0].lessons.length === 1, "a coming-soon path opens with its first lesson");
 ok(validatePack({ kind: "proposals", items: [{ id: "a", title: "b" }] }, paths2).length === 0, "proposals pack is valid");
 
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");

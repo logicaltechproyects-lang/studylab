@@ -8,7 +8,7 @@
 // without reading the whole app.
 
 export const SUBJECT_COLORS = {
-  "Programming": "#3dfcb4", "Hardware & Software": "#f97316", "Tools": "#a78bfa", "Networks": "#38bdf8",
+  "Programming": "#3dfcb4", "Hardware & Software": "#f97316", "Tools": "#a78bfa", "Networks": "#38bdf8", "Security": "#fb7185",
   "AI": "#f472b6", "Math": "#facc15", "English": "#60a5fa", "Economy": "#4ade80", "Other": "#94a3b8",
 };
 export const subjectColor = (s) => SUBJECT_COLORS[s] || SUBJECT_COLORS.Other;

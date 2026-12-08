@@ -6,7 +6,7 @@
 
 import { PATHS, getPath } from "./paths/index.js";
 import {
-  loadProgress, saveProgress, findLesson, lessonState, nextLesson, pathProgress, unitDone,
+  loadProgress, saveProgress, findLesson, lessonState, nextLesson, pathProgress, unitDone, masteryLevel,
   finishLesson, xpToday, totalXp, weekXp, checkTyped, checkFill, checkOrder, runChecks, runJsTests,
   shuffle, isQuestion, GOALS,
 } from "./learn.js";
@@ -89,8 +89,9 @@ export function viewLearn(app, h) {
       </div>`;
     }
     const pr = pathProgress(path, p);
+    const m = masteryLevel(path, p);
     return `<a class="pathcard" href="#/path/${path.id}" style="--c:${path.color}">
-      <span class="path-ico">${esc(path.icon)}</span>
+      <span class="pathcard-top"><span class="path-ico">${esc(path.icon)}</span><span class="lvl lvl-${m.level}">${m.name}</span></span>
       <div><b>${esc(path.title)}</b> <span class="muted small">${esc(path.es)}</span></div>
       <p class="muted small">${esc(path.goal)}</p>
       <span class="bar"><span style="width:${pr.pct}%"></span></span>
@@ -128,7 +129,7 @@ export function viewLearn(app, h) {
     </section>
 
     <div id="inbox"></div>
-    <h2 class="section-title">Paths <span class="muted small">${PATHS.filter((x) => !x.soon).length} ready · more on the way</span></h2>
+    <h2 class="section-title">Paths <span class="muted small">${PATHS.length} paths · each one ends with a real project</span></h2>
     <div class="paths">${cards}</div>
   `;
 
@@ -206,9 +207,19 @@ export function viewPath(app, h, id) {
         <h1>${esc(path.title)}</h1>
         <p class="muted">${esc(path.goal)}</p>
         <div class="path-progress"><span class="bar"><span style="width:${pr.pct}%"></span></span>
-          <span class="mono small">${pr.done}/${pr.total} · ${pr.pct}%</span></div>
+          <span class="mono small">${pr.done}/${pr.total} · ${pr.pct}%</span>
+          <span class="lvl lvl-${masteryLevel(path, p).level}">${masteryLevel(path, p).name}</span></div>
       </div>
     </header>
+    ${path.skills ? `
+      <section class="outcomes" style="--c:${path.color}">
+        <div>
+          <h3>What you will be able to do</h3>
+          <ul>${path.skills.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
+        </div>
+        ${path.project ? `<div class="project"><h3>Final project</h3><p>${esc(path.project)}</p>
+          <p class="muted small">Build it when you finish the path. It's proof of what you can do — keep it for your portfolio.</p></div>` : ""}
+      </section>` : ""}
     ${units}
   `;
 

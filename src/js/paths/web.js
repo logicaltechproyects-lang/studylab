@@ -20,6 +20,8 @@ export const WEB_PATH = {
   icon: "</>",
   color: "#3dfcb4",
   goal: "Build and publish a catalog website that takes orders on WhatsApp.",
+  skills: ["Explain how the web works (client, server, DNS)", "Build pages with HTML and CSS that work on phones", "Add behavior with JavaScript", "Publish a site and sell it to a business"],
+  project: "A real catalog website for a local business, published online, with orders on WhatsApp.",
   units: [
     // ------------------------------------------------------------ UNIT 1
     {

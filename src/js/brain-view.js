@@ -6,7 +6,7 @@ import { loadProgress } from "./learn.js";
 import { getAllTerms } from "./db.js";
 import { buildGraph, neighborMap, buildSummary, SUBJECT_COLORS } from "./brain.js";
 import { writeBrainFile } from "./content.js";
-import { esc } from "./ui.js";
+import { esc, subnavHtml } from "./ui.js";
 
 const TYPE_LABEL = { path: "Path", unit: "Unit", lesson: "Lesson", term: "Term", subject: "Subject" };
 
@@ -43,6 +43,7 @@ export async function viewBrain(app) {
       <div class="brain-labels" id="labels" aria-hidden="true"></div>
       <div class="brain-top">
         <div>
+          ${subnavHtml("brain")}
           <p class="eyebrow">Brain</p>
           <h1>What you know</h1>
           <p class="muted small mono">${count("lesson")} lessons · ${count("term")} terms · ${graph.links.length} connections</p>
