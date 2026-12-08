@@ -6,6 +6,7 @@
 //   { done: { "web-1-1": { at, xp, best, times } }, xp: { "2026-12-07": 30 }, goal: 20 }
 
 import { checkAnswer } from "./english.js";
+import { validateTerm, addTerm } from "./dictionary/index.js";
 
 export const LEARN_KEY = "studylab.learn";
 export const GOALS = [10, 20, 30, 50]; // daily XP goals you can choose
@@ -247,6 +248,7 @@ export function validatePack(pack, paths) {
     const p = pack.path || {};
     return p.id && p.title && p.es && p.goal ? [] : ["path needs id, title, es and goal"];
   }
+  if (pack.kind === "term") return validateTerm(pack.term);
   if (pack.kind === "proposals") {
     return Array.isArray(pack.items) && pack.items.every((i) => i.id && i.title) ? [] : ["proposals need items with id and title"];
   }
@@ -255,6 +257,7 @@ export function validatePack(pack, paths) {
 
 // Put an approved pack inside the paths (changes the `paths` list).
 export function mergePack(paths, pack) {
+  if (pack.kind === "term") { addTerm(pack.term); return; }
   if (pack.kind === "path") {
     const old = paths.find((p) => p.id === pack.path.id);
     const ready = { icon: "✦", color: "#3dfcb4", ...pack.path, units: old?.units || [], soon: false };
@@ -281,8 +284,9 @@ export const LEVEL_RULES = [
   "You finished two thirds of the lessons.",
   "You finished every lesson with few mistakes AND built the final project.",
 ];
-// The main route: the order that builds a job-ready portfolio fastest. The other paths are electives.
-export const CORE_ROUTE = ["web", "prog", "tools", "ai"];
+// The main route (StudyLab 4): learn how to learn first, then the foundations of computing in order
+// (hardware → networks → programming → math → security → tools → AI). The other paths are electives.
+export const CORE_ROUTE = ["study", "hw", "net", "prog", "math", "sec", "tools", "ai"];
 export function masteryLevel(path, progress) {
   const list = allLessons(path);
   if (!list.length) return { level: 0, name: LEVELS[0], pct: 0 };

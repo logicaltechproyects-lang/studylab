@@ -14,7 +14,7 @@ const DIR = "backups";
 export const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
 // Besides the terms, the backup keeps your lesson progress and review history.
-const EXTRA_KEYS = ["studylab.learn", "studylab.reviewLog"];
+const EXTRA_KEYS = ["studylab.learn", "studylab.reviewLog", "studylab.dict", "studylab.math", "studylab.profile", "studylab.es"];
 
 export async function backupJson() {
   const extra = {};

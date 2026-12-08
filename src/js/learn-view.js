@@ -107,8 +107,8 @@ export function viewLearn(app, h) {
     <section class="learn-hero">
       <div class="learn-main">
         <p class="eyebrow">Learn</p>
-        <h1>Learn tech that <span class="accent">pays</span>.</h1>
-        <p class="muted">Short lessons in order, with questions while you learn. Every lesson sends its key words to your flashcards.</p>
+        <h1>Learn how computers <span class="accent">really work</span>.</h1>
+        <p class="muted">Short lessons in order, with questions while you learn. Every lesson sends its key terms to your flashcards and your Brain.</p>
         ${learnHomeCard()}
       </div>
       <aside class="card goal-card">
@@ -133,9 +133,9 @@ export function viewLearn(app, h) {
     </section>
 
     <div id="inbox"></div>
-    <h2 class="section-title">Main route <span class="muted small">the fastest way to a job-ready portfolio</span></h2>
+    <h2 class="section-title">Main route <span class="muted small">learn how to learn, then the foundations of computing in order</span></h2>
     <div class="paths route">${core.map((x, k) => card(x, k + 1)).join("")}</div>
-    <h2 class="section-title">Electives <span class="muted small">for school (CTP) and extra skills — take them in any order</span></h2>
+    <h2 class="section-title">Electives <span class="muted small">extra skills — take them in any order</span></h2>
     <div class="paths">${electives.map((x) => card(x)).join("")}</div>
   `;
 
@@ -715,10 +715,11 @@ async function renderInbox(app, h) {
     const qs = l ? l.steps.filter(isQuestion).length : 0;
     return `<div class="inbox-item ${problems.length ? "broken" : ""}" style="--c:${path?.color || "var(--accent)"}">
       <div class="inbox-text">
-        <span class="eyebrow">${pack?.kind === "path" ? "New path" : `${esc(path?.title || pack?.pathId || "?")} · ${esc(pack?.unit?.title || "")}`}</span>
+        <span class="eyebrow">${pack?.kind === "path" ? "New path" : pack?.kind === "term" ? "Tech Dictionary" : `${esc(path?.title || pack?.pathId || "?")} · ${esc(pack?.unit?.title || "")}`}</span>
         <b>${esc(packTitle(pack))}</b>
         ${l ? `<span class="muted small">${esc(l.es)} · ${l.minutes} min · ${qs} questions · ${(l.terms || []).length} new words ${ctp(l)}</span>` : ""}
         ${pack?.kind === "path" ? `<span class="muted small">${esc(pack.path.goal)}</span>` : ""}
+        ${pack?.kind === "term" ? `<span class="muted small">${esc(pack.term.cat)} · level ${pack.term.level} — ${esc(pack.term.short)}</span>` : ""}
         ${pack?.why ? `<p class="why small">${mdLine(pack.why)}</p>` : ""}
         ${problems.length ? `<p class="small bad-txt">Problems: ${esc(problems.join("; "))}</p>` : ""}
       </div>

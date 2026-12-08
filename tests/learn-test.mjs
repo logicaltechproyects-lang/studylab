@@ -64,7 +64,7 @@ console.log(`content: ${ids.size} lessons, ${steps} steps checked`);
 // ---------- 2. rules ----------
 const mem = new Map();
 const store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
-const web = PATHS[0];
+const web = PATHS.find((p) => p.id === "web");
 const [l1, l2, l3] = allLessons(web);
 
 let p = loadProgress(store);
@@ -105,9 +105,9 @@ ok(validatePack(pack, paths2).length === 0, "a good lesson pack is valid");
 ok(validatePack({ ...pack, lesson: { ...draft, id: "web-1-1" } }, paths2).some((m) => m.includes("already exists")), "repeated id is rejected");
 ok(validateLesson({ ...draft, steps: [{ type: "choice", q: "x", options: ["a", "b"], answer: 5 }] }).length > 0, "broken lesson is rejected");
 mergePack(paths2, pack);
-ok(paths2[0].units.at(-1).lessons[0].id === "web-7-1", "approved lesson goes into a new unit at the end");
+ok(paths2.find((p) => p.id === "web").units.at(-1).lessons[0].id === "web-7-1", "approved lesson goes into a new unit at the end");
 mergePack(paths2, { kind: "lesson", pathId: "web", unit: { id: "web-u7", title: "Extra" }, lesson: { ...draft, id: "web-7-2" } });
-ok(paths2[0].units.at(-1).lessons.length === 2, "second lesson joins the same unit");
+ok(paths2.find((p) => p.id === "web").units.at(-1).lessons.length === 2, "second lesson joins the same unit");
 paths2.push({ id: "future", title: "Future", es: "Futuro", goal: "x", soon: true });
 mergePack(paths2, { kind: "path", path: { id: "future", title: "Future", es: "Futuro", goal: "x" } });
 mergePack(paths2, { kind: "lesson", pathId: "future", unit: { id: "future-u1", title: "Basics" }, lesson: { ...draft, id: "future-1-1" } });

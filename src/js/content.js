@@ -88,7 +88,7 @@ export async function loadContent() {
     }
     packs.sort((a, b) => (a.kind === "path" ? -1 : 0) - (b.kind === "path" ? -1 : 0));
     for (const pack of packs) {
-      if (pack.kind === "lesson" && validatePack(pack, PATHS).length) continue; // never load a broken or repeated lesson
+      if ((pack.kind === "lesson" || pack.kind === "term") && validatePack(pack, PATHS).length) continue; // never load a broken or repeated item
       mergePack(PATHS, pack);
     }
   } catch (err) {
@@ -134,6 +134,7 @@ export async function answerProposal(file, itemId, answer, note = "") {
 }
 
 export const packTitle = (pack) =>
+  pack?.kind === "term" ? `New term: ${pack.term?.term}` :
   pack?.kind === "lesson" ? pack.lesson?.title : pack?.kind === "path" ? `New path: ${pack.path?.title}` : pack?.kind === "proposals" ? "Ideas for what's next" : "?";
 
 async function addFeedback(entry) {

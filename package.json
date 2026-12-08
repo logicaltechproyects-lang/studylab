@@ -2,7 +2,7 @@
   "name": "studylab",
   "private": true,
   "type": "module",
-  "version": "3.5.0",
+  "version": "4.0.0",
   "description": "StudyLab — personal study notebook, flashcards and English trainer",
   "scripts": {
     "web": "python -m http.server 5173 --bind 127.0.0.1 --directory src",
@@ -10,7 +10,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "icon": "tauri icon src/icons/icon.svg",
-    "test": "node tests/learn-test.mjs && node tests/brain-test.mjs && node tests/english-test.mjs && node tests/e2e.mjs"
+    "test": "node tests/learn-test.mjs && node tests/dictionary-test.mjs && node tests/brain-test.mjs && node tests/english-test.mjs && node tests/e2e.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

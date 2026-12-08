@@ -45,7 +45,8 @@ export function toast(msg, kind = "ok") {
 
 export const NAV = [
   { id: "home", label: "Today", href: "#/home", icon: "house", key: "H", hint: "Your plan for today" },
-  { id: "learn", label: "Learn", href: "#/learn", icon: "graduation-cap", key: "L", hint: "Paths and lessons", badge: "inboxBadge" },
+  { id: "dictionary", label: "Dictionary", href: "#/dictionary", icon: "notebook-text", key: "D", hint: "Tech terms and your English words" },
+  { id: "learn", label: "Learn", href: "#/learn", icon: "graduation-cap", key: "L", hint: "Paths, lessons and Math", badge: "inboxBadge" },
   { id: "practice", label: "Practice", href: "#/review", icon: "rotate-ccw", key: "R", hint: "Review cards and English", badge: "dueBadge" },
   { id: "knowledge", label: "Knowledge", href: "#/notebook", icon: "brain-circuit", key: "K", hint: "Notebook and Brain" },
   { id: "settings", label: "Settings", href: "#/settings", icon: "settings", hint: "AI, backups, shortcuts" },
@@ -54,18 +55,27 @@ export const NAV = [
 // Which section each screen belongs to.
 export const SECTION_OF = {
   home: "home", learn: "learn", path: "learn", lesson: "learn", preview: "learn",
+  math: "learn", mathpractice: "learn", dictionary: "dictionary", dict: "dictionary", mywords: "dictionary",
   review: "practice", english: "practice",
   notebook: "knowledge", brain: "knowledge", add: "knowledge", edit: "knowledge", term: "knowledge", portfolio: "knowledge",
   settings: "settings",
 };
 
 const TABS = {
+  dictionary: [
+    { id: "dictionary", label: "Tech terms", href: "#/dictionary", icon: "notebook-text" },
+    { id: "mywords", label: "My words", href: "#/mywords", icon: "languages" },
+  ],
+  learn: [
+    { id: "learn", label: "Paths", href: "#/learn", icon: "route" },
+    { id: "math", label: "Math", href: "#/math", icon: "calculator" },
+  ],
   practice: [
     { id: "review", label: "Review cards", href: "#/review", icon: "rotate-ccw" },
     { id: "english", label: "English words", href: "#/english", icon: "languages" },
   ],
   knowledge: [
-    { id: "notebook", label: "Notebook", href: "#/notebook", icon: "notebook-text" },
+    { id: "notebook", label: "Notebook", href: "#/notebook", icon: "layers" },
     { id: "brain", label: "Brain", href: "#/brain", icon: "brain-circuit" },
     { id: "portfolio", label: "Portfolio", href: "#/portfolio", icon: "briefcase" },
     { id: "add", label: "New term", href: "#/add", icon: "plus" },
@@ -81,9 +91,10 @@ export function navHtml() {
 
 // The tabs shown at the top of Practice and Knowledge.
 export function subnavHtml(screen) {
+  if (["lesson", "preview", "mathpractice"].includes(screen)) return ""; // full-screen players have no tabs
   const tabs = TABS[SECTION_OF[screen]];
   if (!tabs) return "";
-  const active = screen === "term" || screen === "edit" ? "notebook" : screen;
+  const active = { term: "notebook", edit: "notebook", dict: "dictionary", path: "learn", mathpractice: "math" }[screen] || screen;
   return `<div class="subnav">${tabs.map((t) => `
     <a href="${t.href}" class="${t.id === active ? "active" : ""}">${icon(t.icon, 15)}${t.label}</a>`).join("")}</div>`;
 }

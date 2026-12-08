@@ -52,6 +52,13 @@ Críticas de ChatGPT y Perplexity en `docs/critica-*.md`. Resultado final: 8,5/1
 - Niveles con criterios (Mastered exige el proyecto), proyecto final con "cómo venderlo", portafolio con reflexión.
 - Pistas cuando el código falla, logo nuevo, íconos Lucide, Brain 2D/3D.
 
+### [hecho] v4.0 — Diccionario, matemáticas y aprender a estudiar (2026-12-08)
+Plan: `docs/superpowers/specs/2026-12-08-studylab-4-design.md` (con las 10 respuestas del usuario).
+- Tech Dictionary con 80 términos (conceptos, herramientas, Python, trabajo) y modelo Frayer + Feynman.
+- My words: diccionario personal de inglés A–Z con búsqueda en línea gratuita.
+- Math: 19 temas con generador de problemas y ejemplos resueltos que se retiran.
+- Camino How to Study primero; app toda en inglés (ayuda en español opcional); plan del día de ~1 hora.
+
 ### Próxima versión (recomendado por las críticas)
 - Modo empleo: cada proyecto como entregable verificable (brief, presupuesto, sitio, código con pruebas) y página de portafolio con capturas.
 - Tarjetas de aplicación (casos de negocio) además de las de definición.

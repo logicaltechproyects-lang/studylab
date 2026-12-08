@@ -16,14 +16,29 @@ Cada vez que Claude agregue algo nuevo, vuelve a ejecutar **INSTALAR.bat**. Tus 
 2. Settings → **Export backup**: se descarga un archivo `.json`.
 3. Abre la app nueva → Settings → **Import backup** y elige ese archivo.
 
-## Cómo está organizada (5 secciones)
+## Cómo está organizada (6 secciones)
+StudyLab es para **aprender a estudiar y aprender informática todo lo posible**, con álgebra e inglés.
+
 | Sección | Qué hay | Tecla |
 |---|---|---|
-| **Today** | Tu plan del día (lección, repaso, aplicar), tu meta, tu hábito y tus habilidades | `H` |
-| **Learn** | 11 caminos: ruta principal + electivos, lecciones en orden, proyectos finales | `L` |
+| **Today** | Tu plan del día (~1 hora): 3 términos, 1 lección, práctica de matemáticas y repaso | `H` |
+| **Dictionary** | **Tech terms**: 80+ términos de informática, herramientas y Python explicados a fondo · **My words**: tu diccionario de inglés A–Z | `D` |
+| **Learn** | **Paths**: 12 caminos (empieza por How to Study) · **Math**: álgebra y matemática para informática con práctica ilimitada | `L` / `M` |
 | **Practice** | Repasar tarjetas y practicar palabras en inglés | `R` |
 | **Knowledge** | Cuaderno, Brain (mapa 3D/2D) y Portafolio | `K` |
-| **Settings** | IA, respaldos y atajos | |
+| **Settings** | IA, ayuda en español (apagada por defecto), respaldos y atajos | |
+
+## Tech Dictionary
+Cada término tiene: qué es, una comparación, un ejemplo real, cómo se usa (en Python: código y su salida),
+con qué no confundirlo, términos relacionados, **Read it in context** (reconocerlo en un texto) y
+**Explain it in your own words** (técnica Feynman). Etapas: New → Learned → Explained → Understood.
+"Learn it" lo pasa a tus tarjetas y a tu Brain.
+
+## Math
+19 temas: álgebra (operaciones, términos semejantes, ecuaciones, desigualdades, funciones, pendiente,
+exponentes, sistemas, cuadráticas), matemática para informática (binario, hexadecimal, bits, lógica booleana,
+módulo) y trigonometría/estadística. En cada tema: la idea → ejemplo resuelto paso a paso → completas el
+último paso → 10 problemas nuevos con la solución explicada. "Mixed practice" mezcla temas.
 
 ## Learn: aprender paso a paso (tecla `L`)
 Como Duolingo, pero de tecnología para trabajar. Eliges un **camino** (por ahora **Web for Business**)

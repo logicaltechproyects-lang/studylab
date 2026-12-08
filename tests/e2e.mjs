@@ -39,24 +39,25 @@ const go = (hash) => page.goto(URL0 + hash);
 // ---------- 1. first run ----------
 await go("#/home");
 await page.waitForSelector("#nav a");
-ok((await page.locator("#nav a").count()) === 5, "sidebar has 5 sections");
+ok((await page.locator("#nav a").count()) === 6, "sidebar has 6 sections");
 ok(await page.locator(".onboarding").isVisible(), "first run shows the diagnosis");
-await page.check("input[value=work]");
+await page.check("input[value=understand]");
 await page.check("input[value=none]");
-await page.check("input[value='20']");
+await page.check("input[value='60']");
 await page.click("#ob button[type=submit]");
-ok((await main()).includes("Start with Web for Business"), "diagnosis recommends Web for Business");
+ok((await main()).includes("Start with How to Study"), "diagnosis recommends How to Study first");
 await go("#/learn");
 await go("#/home");
 await page.waitForSelector(".plan");
-ok((await main()).includes("Your goal: land your first web client"), "Today shows the goal");
+ok((await main()).includes("Your goal: understand how technology really works"), "Today shows the goal");
+ok((await page.locator(".plan-step").count()) === 4, "Today's plan has 4 steps");
 ok(!(await page.locator(".onboarding").count()), "diagnosis is not shown again");
 
 // ---------- 2. Learn ----------
 await go("#/learn");
 await page.waitForSelector(".pathcard");
-ok((await page.locator(".paths.route .pathcard").count()) === 4, "main route has 4 paths");
-ok((await page.locator(".pathcard").count()) === 11, "11 paths in total");
+ok((await page.locator(".paths.route .pathcard").count()) === 8, "main route has 8 paths");
+ok((await page.locator(".pathcard").count()) === 12, "12 paths in total (with How to Study)");
 await go("#/path/web");
 ok((await page.locator(".stop.current").count()) === 1, "path shows exactly one current lesson");
 ok((await main()).includes("Sell it as"), "path shows how to sell the project");
@@ -71,8 +72,9 @@ async function solve(lesson) {
     if (s.type === "order") for (const it of s.items) await page.locator("#bank .chip:not(.used)", { hasText: it }).first().click();
     if (s.type === "match") {
       for (const [a, b] of s.pairs) {
-        await page.locator(".mbtn[data-side=L]", { hasText: a }).first().click();
-        await page.locator(".mbtn[data-side=R]", { hasText: b }).first().click();
+        const attr = (v) => v.replace(/["\\]/g, (c) => "\\" + c); // escape for a CSS attribute selector
+        await page.click(`.mbtn[data-side=L][data-v="${attr(a)}"]`);
+        await page.click(`.mbtn[data-side=R][data-v="${attr(b)}"]`);
       }
       await page.waitForSelector(".lfoot.good");
       await page.click("#go");
@@ -120,7 +122,7 @@ await page.keyboard.press("Escape");
 // ---------- 5. Today, Practice and Knowledge ----------
 await go("#/home");
 await page.waitForSelector(".plan-step");
-ok(await page.locator(".plan-step").first().evaluate((e) => e.classList.contains("done")), "Today: step 1 done after a lesson");
+ok(await page.locator(".plan-step").nth(1).evaluate((e) => e.classList.contains("done")), "Today: 'Do one lesson' done after a lesson");
 ok((await page.locator(".heat i.h1, .heat i.h2, .heat i.h3").count()) >= 1, "habit calendar shows today");
 await go("#/review");
 await page.waitForSelector(".subnav");
@@ -140,6 +142,60 @@ await page.waitForSelector("#graph canvas", { timeout: 10000 }).catch(() => {});
 ok((await page.locator("#graph canvas").count()) === 1, "Brain draws the 3D graph");
 await go("#/home");
 ok(!(await page.locator("#graph canvas").count()), "leaving Brain stops the 3D view");
+
+// ---------- 5b. Tech Dictionary ----------
+await go("#/dictionary");
+await page.waitForSelector("#tgrid .tcard");
+ok((await page.locator("#tgrid .tcard").count()) >= 80, "dictionary lists 80+ terms");
+ok((await page.locator(".subnav a").count()) === 2, "Dictionary has 2 tabs");
+await page.fill("#dq", "localhost");
+ok((await page.locator("#tgrid .tcard").count()) >= 1, "search finds localhost");
+await go("#/dict/localhost");
+await page.waitForSelector(".frayer");
+ok((await page.locator(".frayer .fz").count()) === 4 && (await page.locator(".fz.not h3").textContent()) === "Don't confuse with", "term page shows the 4 Frayer sections");
+await page.click("#learn");
+await page.waitForSelector(".entry-actions .ok-txt");
+await page.locator(".ctx .opt").first().click(); // the right answer is the first option for this term
+ok(await page.locator(".ctx .opt.right").count() === 1, "context question marks the right answer");
+await page.fill("#mine", "Localhost is my own computer working as a server so I can test a website before I publish it.");
+await page.click("#saveMine");
+await page.waitForSelector(".stages li.on >> nth=3");
+ok((await page.locator(".stages li.on").count()) === 4, "term reaches stage Understood");
+await go("#/notebook");
+await page.waitForSelector("#list li");
+ok((await page.locator("#list li", { hasText: "localhost" }).count()) === 1, "learned term is in the notebook");
+await go("#/dict/py-print");
+ok((await page.locator("pre.code.out").innerText()).includes("Hello, Ana"), "Python terms show code and output");
+
+// ---------- 5c. My words ----------
+await go("#/mywords");
+await page.waitForSelector("#mw");
+await page.fill("#mw [name=term]", "reliable");
+await page.fill("#mw [name=definition]", "Something you can trust to work well.");
+await page.fill("#mw [name=translation]", "confiable");
+await page.click("#mw button[type=submit]");
+await page.waitForSelector(".wrow");
+ok((await page.locator(".wrow", { hasText: "reliable" }).count()) === 1, "My words saves a word in A–Z");
+ok((await page.locator(".az a").count()) >= 1, "A–Z index appears");
+
+// ---------- 5d. Math ----------
+await go("#/math");
+await page.waitForSelector(".mgrid .mtopic");
+ok((await page.locator(".mtopic").count()) >= 19, "math has 19 topics");
+await go("#/math/linear-eq");
+await page.waitForSelector("#wsteps li");
+await page.click("#next"); await page.click("#next");
+ok((await page.locator("#wsteps li").count()) === 3, "worked example reveals 3 steps");
+await go("#/mathpractice/linear-eq");
+for (let i = 0; i < 10; i++) {
+  await page.waitForSelector("#ans");
+  await page.fill("#ans", "0");
+  await page.click("#go");
+  await page.waitForSelector(".lfoot.good, .lfoot.bad");
+  await page.click("#go");
+}
+await page.waitForSelector(".results");
+ok((await main()).includes("of 10 correct"), "math practice ends with a score");
 
 // ---------- 6. final project → portfolio ----------
 await go("#/path/prog");

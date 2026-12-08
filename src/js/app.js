@@ -13,6 +13,10 @@ import { loadProgress, saveProgress, nextLesson, masteryLevel, xpToday, allLesso
 import { viewLearn, viewPath, viewLesson, viewPreview, viewPortfolio, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
 import { loadContent, inboxCount, restoreApproved } from "./content.js";
 import { viewBrain, refreshBrainFile } from "./brain-view.js";
+import { viewDictionary, viewTermEntry, viewMyWords, termCard } from "./dictionary-view.js";
+import { viewMath, viewMathTopic, viewMathPractice } from "./math-view.js";
+import { loadDict, termOfTheDay, dictStats, stage as dictStage } from "./dictionary/index.js";
+import { loadMath, TOPICS as MATH_TOPICS } from "./math.js";
 import { SUBJECT_COLORS } from "./brain.js";
 
 export const SUBJECTS = [
@@ -108,6 +112,11 @@ const routes = {
   lesson: (id) => viewLesson(app, hooks, id),
   preview: (file) => viewPreview(app, hooks, file),
   brain: () => viewBrain(app),
+  dictionary: () => viewDictionary(app, hooks),
+  dict: (id) => viewTermEntry(app, hooks, id),
+  mywords: () => viewMyWords(app, hooks),
+  math: (id) => (id ? viewMathTopic(app, hooks, id) : viewMath(app, hooks)),
+  mathpractice: (id) => viewMathPractice(app, hooks, id),
   portfolio: () => viewPortfolio(app),
   english: viewEnglish,
   notebook: viewNotebook,
@@ -153,7 +162,6 @@ async function viewHome() {
   const xp = xpToday(prog);
   const inbox = await inboxCount();
   const next = PATHS.map((p) => ({ p, l: nextLesson(p, prog) })).find((x) => x.l);
-  const studiedToday = xp > 0;
   const reviewedNow = reviewedToday();
 
   // Today's plan: three clear steps (learn → practice → decide).
@@ -163,21 +171,29 @@ async function viewHome() {
       <span class="plan-text"><b>${title}</b><span class="muted small">${text}</span></span>
       <span class="plan-cta">${done ? "Done" : cta} ${icon("chevron-right", 16)}</span>
     </a>`;
+  const dict = loadDict();
+  const totd = termOfTheDay(dict);
+  const todayKey = today();
+  const isToday = (ms) => ms && new Date(ms).toLocaleDateString("en-CA") === todayKey;
+  const termsToday = Object.values(dict).filter((x) => isToday(x.learned)).length;
+  const lessonToday = Object.values(prog.done).some((x) => isToday(x.at));
+  const mathState = loadMath();
+  const mathToday = Object.values(mathState).some((x) => isToday(x.at));
+  const nextMath = MATH_TOPICS.find((t) => !mathState[t.id]) || MATH_TOPICS[0];
   const plan = [
-    step(1, studiedToday, "Learn something new",
+    step(1, termsToday >= 3, "Learn 3 new terms",
+      termsToday ? `${termsToday}/3 today · next: ${esc(totd.term)}` : `Start with the term of the day: ${esc(totd.term)}`,
+      `#/dict/${totd.id}`, "Open dictionary"),
+    step(2, lessonToday, "Do one lesson",
       next ? `${esc(next.p.title)} · ${esc(next.l.title)} · ${next.l.minutes} min` : "You finished every lesson",
       next ? `#/lesson/${next.l.id}` : "#/learn", "Start lesson"),
-    step(2, !due.length, "Review your cards",
+    step(3, mathToday, "Practice math",
+      `${esc(nextMath.title)} — a worked example and 10 problems`, `#/math/${nextMath.id}`, "Practice"),
+    step(4, !due.length, "Review your cards",
       due.length ? `${due.length} ${due.length === 1 ? "card is" : "cards are"} ready — about ${Math.max(1, Math.round(due.length / 6))} min`
         : reviewedNow ? `${reviewedNow} reviewed today` : "Nothing due right now",
       "#/review", "Review"),
-    inbox
-      ? step(3, false, "Check new material", `${inbox} ${inbox === 1 ? "item waits" : "items wait"} for your OK in Learn`, "#/learn", "Open inbox")
-      : step(3, !!(next && prog.projects?.[next.p.id]), "Apply it",
-        next ? `Work 15 min on your project: ${esc(next.p.project || "")}` : "Review your portfolio",
-        next ? `#/path/${next.p.id}` : "#/portfolio", "Open project"),
   ].join("");
-
   // Skills: your level in each path you started (competence, not just XP).
   const started = PATHS.filter((p) => allLessons(p).some((l) => prog.done[l.id]));
   const skillList = (started.length ? started : PATHS.slice(0, 4)).map((p) => {
@@ -209,7 +225,7 @@ async function viewHome() {
     <section class="hero home-hero">
       <p class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
       <h1>${greeting()}.</h1>
-      <p class="muted lead">${studiedToday && !due.length ? "Today's plan is done. Good work." : "Here is your plan for today. Three steps, about 15 minutes."}</p>
+      <p class="muted lead">${termsToday >= 3 && lessonToday && mathToday && !due.length ? "Today's plan is done. Good work." : "Your plan for today: four steps, about one hour."}</p>
       ${goalLine()}
     </section>
 
@@ -219,7 +235,13 @@ async function viewHome() {
     <section class="plan card">
       <div class="plan-head"><h2>Today's plan</h2><span class="muted small mono">${xp}/${prog.goal} XP today</span></div>
       ${plan}
+      ${inbox ? `<a class="plan-extra" href="#/learn">${icon("inbox", 16)} ${inbox} new ${inbox === 1 ? "item waits" : "items wait"} for your OK in Learn</a>` : ""}
     </section>
+
+    <h2 class="section-title">Term of the day <a href="#/dictionary">Tech Dictionary →</a></h2>
+    <div class="totd-home">${termCard(totd, dict, true)}
+      <div class="card dict-mini"><b>${dictStats(dict).learned}</b><span>of ${dictStats(dict).total} terms learned</span>
+        <b>${dictStats(dict).understood}</b><span>fully understood</span></div></div>
 
     <section class="card habit">
       <div class="habit-head"><h2>Your habit</h2>
@@ -243,9 +265,10 @@ function goalLine() {
   let pr = null;
   try { pr = JSON.parse(localStorage.getItem("studylab.profile") || "null"); } catch { /* ignore */ }
   if (!pr) return "";
-  const text = { work: "Your goal: land your first web client in 12 weeks.",
-    school: "Your goal: master the CTP topics this year — with real practice.",
-    both: "Your goal: do well in the CTP and land your first web client." }[pr.goal];
+  const text = { understand: "Your goal: understand how technology really works — one term, one lesson, one math topic a day.",
+    work: "Your goal: understand how technology really works — one term, one lesson, one math topic a day.",
+    school: "Your goal: master the CTP topics this year — with real practice, not just reading.",
+    both: "Your goal: do well in the CTP and understand technology deeply." }[pr.goal];
   return text ? `<p class="goal-line">${icon("target", 16)} ${text}</p>` : "";
 }
 
@@ -261,15 +284,15 @@ function onboardingHtml() {
       <h2>Let's find your first step</h2>
       <p class="muted">Three questions. You can change everything later.</p>
       <form id="ob">
-        ${q("goal", "What do you want most right now?", [["work", "Sell tech services (websites, automation)"], ["school", "Do well in the CTP"], ["both", "Both"]])}
-        ${q("level", "What do you already know?", [["none", "I'm starting from zero"], ["html", "Some HTML or CSS"], ["code", "I already program a little"]])}
-        ${q("time", "How much time per day?", [["10", "10 minutes"], ["20", "20 minutes"], ["30", "30 minutes or more"]])}
+        ${q("goal", "What do you want most right now?", [["understand", "Understand how technology works"], ["school", "Do well in the CTP"], ["both", "Both"]])}
+        ${q("level", "What do you already know?", [["none", "I'm starting from zero"], ["basic", "The basics of computers"], ["code", "I already program a little"]])}
+        ${q("time", "How much time per day?", [["60", "About 1 hour"], ["30", "30 minutes"], ["15", "15 minutes"]])}
         <div class="row"><button class="btn primary" type="submit">Show my plan</button>
           <button class="btn ghost" type="button" id="obSkip">Skip</button></div>
       </form>
       <div class="ob-legend muted small">
-        ${icon("graduation-cap", 15)} Learn: lessons in order · ${icon("rotate-ccw", 15)} Practice: your flashcards ·
-        ${icon("brain-circuit", 15)} Knowledge: notebook, Brain and portfolio
+        ${icon("notebook-text", 15)} Dictionary: tech terms and your English words · ${icon("graduation-cap", 15)} Learn: paths and math ·
+        ${icon("rotate-ccw", 15)} Practice: your flashcards · ${icon("brain-circuit", 15)} Knowledge: notebook, Brain, portfolio
       </div>
     </section>`;
 }
@@ -281,9 +304,9 @@ function bindOnboarding() {
   form.onsubmit = (e) => {
     e.preventDefault();
     const v = (n) => form.elements[n].value;
-    const first = v("goal") === "school" ? (v("level") === "code" ? "net" : "hw") : v("level") === "code" ? "prog" : "web";
+    const first = "study"; // everyone starts by learning how to learn — it makes every other path faster
     const p = loadProgress();
-    p.goal = { 10: 10, 20: 20, 30: 30 }[v("time")] || 20;
+    p.goal = { 15: 20, 30: 30, 60: 50 }[v("time")] || 30;
     saveProgress(p);
     localStorage.setItem("studylab.profile", JSON.stringify({ goal: v("goal"), level: v("level"), time: v("time"), first }));
     localStorage.setItem("studylab.welcomed", "1");
@@ -292,7 +315,6 @@ function bindOnboarding() {
       <p class="eyebrow">Your plan</p>
       <h2>Start with ${esc(path.title)}</h2>
       <p class="muted">${esc(path.goal)} Daily goal: ${p.goal} XP (about ${p.goal / 10} ${p.goal === 10 ? "lesson" : "lessons"} a day).</p>
-      ${v("level") === "html" && first === "web" ? `<p class="muted small">You already know some HTML, so the first unit is open as review — start at Unit 2 when you are ready.</p>` : ""}
       <div class="row"><a class="btn primary" href="#/lesson/${allLessons(path)[0].id}">Start: ${esc(allLessons(path)[0].title)}</a>
         <a class="btn" href="#/path/${path.id}">See the whole path</a></div>`;
     updateSidebar();
@@ -892,6 +914,12 @@ async function viewSettings() {
     </form>
 
     <section class="card">
+      <h2>Language</h2>
+      <p class="muted small">StudyLab is in English. Spanish help adds a short line in Spanish under explanations, lessons and dictionary terms.</p>
+      <label class="switch"><input type="checkbox" id="esToggle" ${localStorage.getItem("studylab.es") === "1" ? "checked" : ""}> Show Spanish help</label>
+    </section>
+
+    <section class="card">
       <h2>Backup</h2>
       <p class="muted">You have ${count} terms.
         ${isDesktop() ? `The app saves an automatic copy every day (last 14 days) in:<br><code>${esc(folder)}</code>` : ""}</p>
@@ -904,7 +932,7 @@ async function viewSettings() {
 
     <section class="card">
       <h2>Keyboard shortcuts</h2>
-      <p><kbd>H</kbd> today · <kbd>L</kbd> learn / next lesson · <kbd>K</kbd> knowledge · <kbd>B</kbd> brain · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
+      <p><kbd>H</kbd> today · <kbd>D</kbd> dictionary · <kbd>L</kbd> learn / next lesson · <kbd>M</kbd> math · <kbd>K</kbd> knowledge · <kbd>B</kbd> brain · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
         <kbd>Space</kbd> show answer · <kbd>Enter</kbd> check / accept suggested grade · <kbd>1</kbd>–<kbd>4</kbd> grade ·
         <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save</p>
     </section>
@@ -933,6 +961,12 @@ async function viewSettings() {
       st.textContent = "";
       toast(err.message, "err");
     }
+  };
+
+  document.getElementById("esToggle").onchange = (e) => {
+    localStorage.setItem("studylab.es", e.target.checked ? "1" : "0");
+    document.body.classList.toggle("show-es", e.target.checked);
+    toast(e.target.checked ? "Spanish help on" : "Spanish help off — everything in English");
   };
 
   document.getElementById("exp").onclick = async () => {
@@ -970,6 +1004,8 @@ document.addEventListener("keydown", (e) => {
   if (k === "n") location.hash = "#/add";
   else if (k === "b") location.hash = "#/brain";
   else if (k === "k") location.hash = "#/notebook";
+  else if (k === "d") location.hash = "#/dictionary";
+  else if (k === "m") location.hash = "#/math";
   else if (k === "l") location.hash = document.querySelector("a.continue")?.getAttribute("href") || "#/learn";
   else if (k === "r") location.hash = "#/review";
   else if (k === "e") location.hash = "#/english";
@@ -984,6 +1020,7 @@ if (!isDesktop() && "serviceWorker" in navigator && location.protocol.startsWith
   navigator.serviceWorker.register("./sw.js").catch(() => {}); // offline mode is a bonus, not required
 }
 document.getElementById("nav").innerHTML = navHtml();
+document.body.classList.toggle("show-es", localStorage.getItem("studylab.es") === "1"); // Spanish help is off by default
 
 // First add the lessons you approved, then show the screen.
 loadContent().finally(() => {
