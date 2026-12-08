@@ -179,21 +179,39 @@ async function viewHome() {
   const lessonToday = Object.values(prog.done).some((x) => isToday(x.at));
   const mathState = loadMath();
   const mathToday = Object.values(mathState).some((x) => isToday(x.at));
-  const nextMath = MATH_TOPICS.find((t) => !mathState[t.id]) || MATH_TOPICS[0];
-  const plan = [
-    step(1, termsToday >= 3, "Learn 3 new terms",
-      termsToday ? `${termsToday}/3 today · next: ${esc(totd.term)}` : `Start with the term of the day: ${esc(totd.term)}`,
-      `#/dict/${totd.id}`, "Open dictionary"),
-    step(2, lessonToday, "Do one lesson",
-      next ? `${esc(next.p.title)} · ${esc(next.l.title)} · ${next.l.minutes} min` : "You finished every lesson",
-      next ? `#/lesson/${next.l.id}` : "#/learn", "Start lesson"),
-    step(3, mathToday, "Practice math",
-      `${esc(nextMath.title)} — a worked example and 10 problems`, `#/math/${nextMath.id}`, "Practice"),
-    step(4, !due.length, "Review your cards",
-      due.length ? `${due.length} ${due.length === 1 ? "card is" : "cards are"} ready — about ${Math.max(1, Math.round(due.length / 6))} min`
+  // Weak spots: what you get wrong most (math accuracy, cards you keep forgetting, terms you misread).
+  const weakMath = MATH_TOPICS.map((t) => ({ t, s: mathState[t.id] }))
+    .filter(({ s }) => s && s.right + s.wrong >= 5 && s.right / (s.right + s.wrong) < 0.6)
+    .sort((a, b) => a.s.right / (a.s.right + a.s.wrong) - b.s.right / (b.s.right + b.s.wrong));
+  const weakCards = terms.filter((t) => isLeech(t.card)).slice(0, 2);
+  const weakTerms = Object.entries(dict).filter(([, v]) => v.ctxWrong && !v.checked).map(([id]) => findDictEntry(id)).filter(Boolean).slice(0, 2);
+  // Math: fix the weakest topic first; otherwise continue with a new one.
+  const nextMath = weakMath[0]?.t || MATH_TOPICS.find((t) => !mathState[t.id]) || MATH_TOPICS[0];
+
+  // The plan adapts to the time you have today (20, 40 or 60 minutes).
+  const minutes = +(localStorage.getItem("studylab.planTime") || 60);
+  const nTerms = minutes <= 20 ? 1 : minutes <= 40 ? 2 : 3;
+  const steps = [
+    { id: "terms", done: termsToday >= nTerms, title: `Learn ${nTerms} new ${nTerms === 1 ? "term" : "terms"}`,
+      text: termsToday ? `${Math.min(termsToday, nTerms)}/${nTerms} today · next: ${esc(totd.term)}` : `Start with the term of the day: ${esc(totd.term)}`,
+      href: `#/dict/${totd.id}`, cta: "Open dictionary" },
+    { id: "lesson", done: lessonToday, title: "Do one lesson",
+      text: next ? `${esc(next.p.title)} · ${esc(next.l.title)} · ${next.l.minutes} min` : "You finished every lesson",
+      href: next ? `#/lesson/${next.l.id}` : "#/learn", cta: "Start lesson" },
+    { id: "math", done: mathToday, title: weakMath.length ? "Fix a weak math topic" : "Practice math",
+      text: `${esc(nextMath.title)} — a worked example and 10 problems`, href: `#/math/${nextMath.id}`, cta: "Practice" },
+    { id: "review", done: !due.length, title: "Review your cards",
+      text: due.length ? `${due.length} ${due.length === 1 ? "card is" : "cards are"} ready — about ${Math.max(1, Math.round(due.length / 6))} min`
         : reviewedNow ? `${reviewedNow} reviewed today` : "Nothing due right now",
-      "#/review", "Review"),
-  ].join("");
+      href: "#/review", cta: "Review" },
+  ];
+  const chosen = { 20: ["terms", "review"], 40: ["terms", "math", "review"], 60: ["terms", "lesson", "math", "review"] }[minutes] || ["terms", "lesson", "math", "review"];
+  const plan = steps.filter((x) => chosen.includes(x.id)).map((x, k) => step(k + 1, x.done, x.title, x.text, x.href, x.cta)).join("");
+  const weakList = [
+    ...weakMath.slice(0, 2).map(({ t, s }) => `<a href="#/math/${t.id}">${icon("calculator", 14)} ${esc(t.title)} <span class="muted small">${Math.round((s.right / (s.right + s.wrong)) * 100)}% right</span></a>`),
+    ...weakCards.map((t) => `<a href="#/term/${t.id}">${icon("flame", 14)} ${esc(t.term)} <span class="muted small">forgotten ${t.card.lapses} times</span></a>`),
+    ...weakTerms.map((t) => `<a href="#/dict/${t.id}">${icon("notebook-text", 14)} ${esc(t.term)} <span class="muted small">misread in context</span></a>`),
+  ];
   // Skills: your level in each path you started (competence, not just XP).
   const started = PATHS.filter((p) => allLessons(p).some((l) => prog.done[l.id]));
   const skillList = (started.length ? started : PATHS.slice(0, 4)).map((p) => {
@@ -225,7 +243,7 @@ async function viewHome() {
     <section class="hero home-hero">
       <p class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
       <h1>${greeting()}.</h1>
-      <p class="muted lead">${termsToday >= 3 && lessonToday && mathToday && !due.length ? "Today's plan is done. Good work." : "Your plan for today: four steps, about one hour."}</p>
+      <p class="muted lead">${steps.filter((x) => chosen.includes(x.id)).every((x) => x.done) ? "Today's plan is done. Good work." : `Your plan for today: ${chosen.length} steps, about ${minutes} minutes. Weak spots come first.`}</p>
       ${goalLine()}
     </section>
 
@@ -233,8 +251,11 @@ async function viewHome() {
 
 
     <section class="plan card">
-      <div class="plan-head"><h2>Today's plan</h2><span class="muted small mono">${xp}/${prog.goal} XP today</span></div>
+      <div class="plan-head"><h2>Today's plan</h2>
+        <span class="plan-time">${[20, 40, 60].map((m) => `<button class="tag ${m === minutes ? "active" : ""}" data-min="${m}">${m} min</button>`).join("")}</span>
+        <span class="muted small mono">${xp}/${prog.goal} XP today</span></div>
       ${plan}
+      ${weakList.length ? `<div class="weak"><b>Weak spots</b> ${weakList.join("")}</div>` : ""}
       ${inbox ? `<a class="plan-extra" href="#/learn">${icon("inbox", 16)} ${inbox} new ${inbox === 1 ? "item waits" : "items wait"} for your OK in Learn</a>` : ""}
     </section>
 
@@ -258,6 +279,7 @@ async function viewHome() {
       <ul class="term-list">${recent.map(termRow).join("")}</ul>` : ""}
   `;
   bindOnboarding();
+  app.querySelectorAll("[data-min]").forEach((b) => (b.onclick = () => { localStorage.setItem("studylab.planTime", b.dataset.min); viewHome(); }));
 }
 
 // One clear goal on top of Today, from the first-run diagnosis.

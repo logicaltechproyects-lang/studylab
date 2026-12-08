@@ -12,6 +12,7 @@ import { POS, isEnglish } from "./english.js";
 import { esc, uid, toast, speak } from "./ui.js";
 import { icon } from "./icons.js";
 import { SUBJECT_COLORS } from "./brain.js";
+import { PY_PRACTICE } from "./dictionary/python-practice.js";
 
 const showEs = () => localStorage.getItem("studylab.es") === "1";
 const catColor = { Concept: "#38bdf8", Tool: "#a3e635", Python: "#facc15", Work: "#f472b6" };
@@ -140,11 +141,33 @@ export async function viewTermEntry(app, h, id) {
         <p id="ctxFb" class="small"></p>
       </section>
 
+      ${PY_PRACTICE[t.id] ? `
+      <section class="card-in pypractice">
+        <h3>What does it print?</h3>
+        <p class="muted small">Read the code and write exactly what Python shows. Reading code is how you learn what each instruction does.</p>
+        ${PY_PRACTICE[t.id].map((ex, i) => `
+          <div class="pyex" data-i="${i}">
+            <pre class="code">${esc(ex.code)}</pre>
+            <textarea rows="${ex.output.split("\n").length}" class="mono" placeholder="output…" spellcheck="false"></textarea>
+            <div class="row"><button class="btn small-btn" data-check="${i}">Check</button><span class="small" data-fb="${i}"></span></div>
+          </div>`).join("")}
+      </section>` : ""}
+
       <section class="explain card-in">
         <h3>Explain it in your own words</h3>
         <p class="muted small">Imagine a friend who knows nothing about computers. Write 2–3 sentences. If you can explain it simply, you understand it (Feynman technique).</p>
         <textarea id="mine" rows="4" placeholder="${esc(t.term)} is…">${esc(mine.explained || "")}</textarea>
-        <div class="row"><button class="btn" id="saveMine">Save my explanation</button><span class="muted small" id="mineMsg"></span></div>
+        <div class="row"><button class="btn" id="saveMine">Check my explanation</button><span class="muted small" id="mineMsg"></span></div>
+        <div class="rubric" id="rubric" hidden>
+          <p><b>Compare with this model explanation:</b></p>
+          <blockquote>${esc(t.short)} ${esc(t.analogy)}</blockquote>
+          <p class="muted small">Tick what YOUR explanation has. You need at least 3 of 4 — if something is missing, add it and check again.</p>
+          <label class="ob-opt"><input type="checkbox" class="rb"> It says what ${esc(t.term)} is</label>
+          <label class="ob-opt"><input type="checkbox" class="rb"> It says what it's for or when it's used</label>
+          <label class="ob-opt"><input type="checkbox" class="rb"> It has an example</label>
+          <label class="ob-opt"><input type="checkbox" class="rb"> It says how it's different from something similar</label>
+          <div class="row"><button class="btn primary" id="confirmMine">Save my explanation</button></div>
+        </div>
       </section>
 
       <div class="entry-actions">
@@ -187,17 +210,40 @@ export async function viewTermEntry(app, h, id) {
       ? `<span class="ok-txt">${icon("check", 14)} Correct — you recognized it in a real text.</span>`
       : `<span class="bad-txt">Not quite. Read "What it is" again and try the next term — this one stays marked.</span>`;
     if (right) update({ checked: true, learned: (loadDict()[t.id] || {}).learned || Date.now() });
+    else update({ ctxWrong: ((loadDict()[t.id] || {}).ctxWrong || 0) + 1 });
   }));
 
   // Explain it in your own words.
+  // Explain it → compare with a model → self-check with a 4-point rubric (Feynman technique).
   document.getElementById("saveMine").onclick = () => {
     const text = document.getElementById("mine").value.trim();
     const words = text.split(/\s+/).filter(Boolean).length;
     if (words < 8) { document.getElementById("mineMsg").textContent = "Write at least one or two full sentences (8+ words)."; return; }
-    update({ explained: text, learned: (loadDict()[t.id] || {}).learned || Date.now() });
+    document.getElementById("mineMsg").textContent = "";
+    document.getElementById("rubric").hidden = false;
+  };
+  document.getElementById("confirmMine").onclick = () => {
+    const ticks = app.querySelectorAll(".rb:checked").length;
+    if (ticks < 3) { toast("Add what's missing to your explanation, then check again.", "err"); return; }
+    update({ explained: document.getElementById("mine").value.trim(), learned: (loadDict()[t.id] || {}).learned || Date.now() });
     toast("Saved. Read it again tomorrow — can you still explain it?");
     viewTermEntry(app, h, id);
   };
+
+  // What does it print?
+  app.querySelectorAll("[data-check]").forEach((b) => (b.onclick = () => {
+    const i = +b.dataset.check;
+    const box = app.querySelector(`.pyex[data-i="${i}"] textarea`);
+    const clean = (s) => String(s).replace(/\r/g, "").split("\n").map((l) => l.trimEnd()).join("\n").trim();
+    const want = PY_PRACTICE[t.id][i].output;
+    const ok = clean(box.value) === clean(want);
+    box.classList.toggle("right", ok);
+    box.classList.toggle("wrong", !ok);
+    app.querySelector(`[data-fb="${i}"]`).innerHTML = ok
+      ? `<span class="ok-txt">${icon("check", 14)} Exactly right.</span>`
+      : `<span class="bad-txt">Python prints:</span><pre class="code out">${esc(want)}</pre>`;
+    if (ok) update({ pyRight: ((loadDict()[t.id] || {}).pyRight || 0) + 1 });
+  }));
 }
 
 // ---------- #/mywords — your personal English dictionary ----------
@@ -247,7 +293,7 @@ export async function viewMyWords(app, h) {
       <section class="wgroup" id="L-${L}"><h2 class="wletter">${L}</h2>
         ${groups[L].map((w) => `<a class="wrow" href="#/term/${w.id}">
           <b>${esc(w.term)}</b>${w.pos ? `<span class="tag pos">${esc(w.pos)}</span>` : ""}
-          <span class="wdef">${esc(w.definition || "")}</span>
+          <span class="wdef">${esc(w.definition || "")}</span>${findTerm(w.term) ? `<span class="tag link" title="Also explained in the Tech Dictionary">Tech</span>` : ""}
           <span class="muted small">${esc(w.translation || "")}</span>
           ${isDue(w.card) ? `<span class="tag due">review</span>` : ""}</a>`).join("")}
       </section>`).join("") || `<p class="muted">No words yet. When you find an English word you don't know, write it above and press Look up.</p>`;

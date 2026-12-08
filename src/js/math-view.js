@@ -22,6 +22,7 @@ function addXp(n) {
 export function viewMath(app, h) {
   const m = loadMath();
   const practiced = TOPICS.filter((t) => m[t.id]);
+  // Mixed practice works from the start: practiced topics, or the level-1 topics if you practiced fewer than 2.
   const card = (t) => {
     const lv = topicLevel(m[t.id]);
     const s = m[t.id];
@@ -42,7 +43,8 @@ export function viewMath(app, h) {
       <div class="card math-side">
         <h2>Mixed practice</h2>
         <p class="muted small">Mixing topics is harder but you remember more (interleaving). It uses the topics you already practiced.</p>
-        ${practiced.length >= 2 ? `<a class="btn primary" href="#/math/mixed">Start mixed practice</a>` : `<p class="muted small">Practice at least 2 topics to unlock it.</p>`}
+        <a class="btn primary" href="#/mathpractice/mixed">Start mixed practice</a>
+        <p class="muted small">${practiced.length >= 2 ? `Mixes your ${practiced.length} practiced topics.` : "Starts with the basic topics of each group."}</p>
       </div>
     </section>
     ${GROUPS.map((g) => `
@@ -122,7 +124,8 @@ export function viewMathPractice(app, h, id) { practice(app, h, id === "mixed" ?
 
 function practice(app, h, topic) {
   const m = loadMath();
-  const pool = topic ? [topic] : TOPICS.filter((t) => m[t.id]);
+  const practicedTopics = TOPICS.filter((t) => m[t.id]);
+  const pool = topic ? [topic] : practicedTopics.length >= 2 ? practicedTopics : TOPICS.filter((t) => t.level === 1);
   if (!pool.length) { location.hash = "#/math"; return; }
   const r = rng(Date.now());
   const N = 10;

@@ -656,13 +656,27 @@ function playLesson(app, h, path, lesson, opts) {
           <div class="tags">${added.map((t) => `<a class="tag link" href="#/term/${t.id}">${esc(t.term)}</a>`).join("")}</div>
           <p class="muted small">They are flashcards now — they'll come back in Review right before you forget them.</p>
         </div>` : ""}
+        <div class="card reflect">
+          <h3>Use it</h3>
+          <p class="muted small">Where would you use what you just learned — in a program, at school or in a job? One or two sentences. (It goes to your portfolio.)</p>
+          <textarea id="reflect" rows="2" placeholder="I could use this when…">${esc(prog.reflections?.[lesson.id]?.text || "")}</textarea>
+          <div class="row"><button class="btn small-btn" id="saveReflect">Save</button><span class="muted small" id="reflectMsg"></span></div>
+        </div>
         <div class="row center">
           ${next ? `<a class="btn primary big" href="#/lesson/${next.id}" id="nextBtn">Next lesson <kbd>Enter</kbd></a>` : ""}
           <a class="btn ${next ? "" : "primary big"}" href="#/path/${path.id}">Back to the path</a>
           ${added.length ? `<a class="btn" href="#/review">Review new cards</a>` : ""}
         </div>
       </section>`;
-    document.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("nextBtn")?.click(); };
+    document.onkeydown = (e) => { if (e.key === "Enter" && document.activeElement?.id !== "reflect") document.getElementById("nextBtn")?.click(); };
+    document.getElementById("saveReflect").onclick = () => {
+      const text = document.getElementById("reflect").value.trim();
+      if (text.split(/\s+/).filter(Boolean).length < 5) { document.getElementById("reflectMsg").textContent = "Write a full sentence."; return; }
+      const q = loadProgress();
+      q.reflections = { ...(q.reflections || {}), [lesson.id]: { text, at: Date.now(), title: lesson.title, path: path.title } };
+      saveProgress(q);
+      document.getElementById("reflectMsg").textContent = "Saved to your portfolio.";
+    };
   }
 
   // End of a PREVIEW: nothing was saved. Now you decide.
@@ -811,6 +825,11 @@ export function viewPortfolio(app) {
     it.next ? `- Next time I would: ${it.next}` : "", `- Skills: ${(it.path.skills || []).join("; ")}`, "",
   ].filter((l) => l !== "").join("\n");
 
+  const refl = Object.values(p.reflections || {}).sort((a, b) => b.at - a.at);
+  const reflHtml = refl.length ? `
+    <h2 class="section-title">How you would use what you learned <span class="muted small">${refl.length} notes</span></h2>
+    <ul class="refl-list">${refl.map((r) => `<li><span class="eyebrow">${esc(r.path)} · ${esc(r.title)}</span><p>${esc(r.text)}</p></li>`).join("")}</ul>` : "";
+
   app.innerHTML = `
     <p class="eyebrow">Portfolio</p>
     <h1>What you can show</h1>
@@ -832,7 +851,8 @@ export function viewPortfolio(app) {
         <h2>No projects yet</h2>
         <p class="muted">Open a path, finish its lessons and build its final project. Then press "I finished the project".</p>
         <div class="row"><a class="btn primary" href="#/learn">Go to Learn</a></div>
-      </section>`}`;
+      </section>`}
+    ${reflHtml}`;
 
   const copy = async (text) => {
     try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in a document or a message."); }

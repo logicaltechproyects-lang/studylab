@@ -159,13 +159,19 @@ await page.locator(".ctx .opt").first().click(); // the right answer is the firs
 ok(await page.locator(".ctx .opt.right").count() === 1, "context question marks the right answer");
 await page.fill("#mine", "Localhost is my own computer working as a server so I can test a website before I publish it.");
 await page.click("#saveMine");
+await page.waitForSelector("#rubric:not([hidden])");
+for (const box of await page.locator(".rb").all()) await box.check();
+await page.click("#confirmMine");
 await page.waitForSelector(".stages li.on >> nth=3");
 ok((await page.locator(".stages li.on").count()) === 4, "term reaches stage Understood");
 await go("#/notebook");
 await page.waitForSelector("#list li");
 ok((await page.locator("#list li", { hasText: "localhost" }).count()) === 1, "learned term is in the notebook");
 await go("#/dict/py-print");
-ok((await page.locator("pre.code.out").innerText()).includes("Hello, Ana"), "Python terms show code and output");
+ok((await page.locator("pre.code.out").first().innerText()).includes("Hello, Ana"), "Python terms show code and output");
+await page.locator(".pyex textarea").first().fill("A B C");
+await page.click('[data-check="0"]');
+ok(await page.locator(".pyex textarea").first().evaluate((e) => e.classList.contains("right")), "'What does it print?' accepts the right output");
 
 // ---------- 5c. My words ----------
 await go("#/mywords");

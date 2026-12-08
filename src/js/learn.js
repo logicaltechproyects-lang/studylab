@@ -9,7 +9,7 @@ import { checkAnswer } from "./english.js";
 import { validateTerm, addTerm } from "./dictionary/index.js";
 
 export const LEARN_KEY = "studylab.learn";
-export const GOALS = [10, 20, 30, 50]; // daily XP goals you can choose
+export const GOALS = [10, 20, 30, 50]; // daily XP goals you can choose (onboarding can set any of these)
 const XP_LESSON = 10;   // finishing a lesson the first time
 const XP_PERFECT = 5;   // bonus: no mistakes
 const XP_PRACTICE = 5;  // doing a finished lesson again
@@ -21,9 +21,9 @@ const day = (d = new Date()) => d.toLocaleDateString("en-CA"); // YYYY-MM-DD
 export function loadProgress(store = globalThis.localStorage) {
   try {
     const p = JSON.parse(store.getItem(LEARN_KEY) || "{}");
-    return { done: p.done || {}, xp: p.xp || {}, goal: GOALS.includes(p.goal) ? p.goal : 20, projects: p.projects || {} };
+    return { done: p.done || {}, xp: p.xp || {}, goal: GOALS.includes(p.goal) ? p.goal : 20, projects: p.projects || {}, reflections: p.reflections || {} };
   } catch {
-    return { done: {}, xp: {}, goal: 20, projects: {} };
+    return { done: {}, xp: {}, goal: 20, projects: {}, reflections: {} };
   }
 }
 
