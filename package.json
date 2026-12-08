@@ -9,9 +9,11 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
-    "icon": "tauri icon src/icons/icon.svg"
+    "icon": "tauri icon src/icons/icon.svg",
+    "test": "node tests/learn-test.mjs && node tests/brain-test.mjs && node tests/english-test.mjs && node tests/e2e.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2"
+    "@tauri-apps/cli": "^2",
+    "playwright-core": "1.65.1"
   }
 }

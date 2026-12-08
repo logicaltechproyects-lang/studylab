@@ -1,91 +1,171 @@
+// End-to-end test: opens the real app in Chrome (headless) and uses it like a person would.
+// Run:  node tests/e2e.mjs        (needs Google Chrome installed; starts its own local server)
+// It covers: first-run diagnosis, navigation, a full lesson answered correctly, a wrong answer that
+// comes back, flashcards, notebook, Brain, final project + portfolio, backup export, and XSS safety.
+
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
-const URL = "http://localhost:5173/index.html";
+import { PATHS } from "../src/js/paths/index.js";
+
+const ROOT = fileURLToPath(new URL("../src/", import.meta.url));
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json" };
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^[\\/]+/, "") || "index.html";
+  try {
+    const body = await readFile(join(ROOT, path));
+    res.writeHead(200, { "Content-Type": TYPES[extname(path)] || "application/octet-stream" });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise((r) => server.listen(5190, "127.0.0.1", r));
+const URL0 = "http://127.0.0.1:5190/index.html";
+
+let fails = 0;
+const ok = (cond, msg) => { if (!cond) fails++; console.log((cond ? "PASS " : "FAIL ") + msg); };
+
 const browser = await chromium.launch({ channel: "chrome", headless: true });
-const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1100, height: 800 } });
+const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 1240, height: 800 }, serviceWorkers: "block" });
 const page = await ctx.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-page.on("console", (m) => m.type() === "error" && errors.push("console: " + m.text()));
-let dialogs = [];
-page.on("dialog", (d) => { dialogs.push(d.message()); d.message().includes("already") ? d.dismiss() : d.accept(); });
-const ok = (cond, msg) => console.log((cond ? "PASS " : "FAIL ") + msg);
+page.on("console", (m) => m.type() === "error" && !/favicon|Failed to load resource/.test(m.text()) && errors.push("console: " + m.text()));
+page.on("dialog", (d) => d.accept(d.type() === "prompt" ? "too easy for me" : undefined));
 const main = () => page.locator("main").innerText();
+const go = (hash) => page.goto(URL0 + hash);
 
-await page.goto(URL);
-ok((await main()).includes("Start here"), "home shows empty state");
+// ---------- 1. first run ----------
+await go("#/home");
+await page.waitForSelector("#nav a");
+ok((await page.locator("#nav a").count()) === 5, "sidebar has 5 sections");
+ok(await page.locator(".onboarding").isVisible(), "first run shows the diagnosis");
+await page.check("input[value=work]");
+await page.check("input[value=none]");
+await page.check("input[value='20']");
+await page.click("#ob button[type=submit]");
+ok((await main()).includes("Start with Web for Business"), "diagnosis recommends Web for Business");
+await go("#/learn");
+await go("#/home");
+await page.waitForSelector(".plan");
+ok((await main()).includes("Your goal: land your first web client"), "Today shows the goal");
+ok(!(await page.locator(".onboarding").count()), "diagnosis is not shown again");
 
-await page.keyboard.press("n");
-await page.waitForSelector("#form");
-ok(true, "N shortcut opens new term form");
-await page.fill("[name=term]", "API");
-await page.fill("[name=definition]", "A way for programs to talk to each other.");
-await page.fill("[name=translation]", "interfaz de programación");
-await page.fill("[name=related]", "JSON, <img src=x onerror=alert(1)>");
-await page.fill("[name=questions]", "What does API mean? :: Application Programming Interface");
-await page.keyboard.press("Control+Enter");
-await page.waitForSelector(".term-detail");
-ok((await main()).includes("A way for programs"), "term saved and detail page shown");
-ok(await page.locator("main img").count() === 0, "HTML in related terms is escaped (no XSS)");
+// ---------- 2. Learn ----------
+await go("#/learn");
+await page.waitForSelector(".pathcard");
+ok((await page.locator(".paths.route .pathcard").count()) === 4, "main route has 4 paths");
+ok((await page.locator(".pathcard").count()) === 11, "11 paths in total");
+await go("#/path/web");
+ok((await page.locator(".stop.current").count()) === 1, "path shows exactly one current lesson");
+ok((await main()).includes("Sell it as"), "path shows how to sell the project");
 
-await page.click("a.tag.ghost >> text=JSON");
-ok(await page.inputValue("[name=term]") === "JSON", "clicking a missing related term prefills the form");
-await page.fill("[name=definition]", "A text format for data.");
-await page.click("button[type=submit]");
-await page.waitForSelector(".term-detail");
-ok(/linked from/i.test(await main()), "backlinks shown on JSON");
+// ---------- 3. full lessons, every answer correct ----------
+async function solve(lesson) {
+  for (const s of lesson.steps) {
+    await page.waitForSelector(".kicker");
+    if (s.type === "learn") { await page.click("#go"); continue; }
+    if (s.type === "choice") await page.click(`.opt[data-k="${s.answer}"]`);
+    if (s.type === "type" || s.type === "fill") await page.fill("#ans", s.answers[0]);
+    if (s.type === "order") for (const it of s.items) await page.locator("#bank .chip:not(.used)", { hasText: it }).first().click();
+    if (s.type === "match") {
+      for (const [a, b] of s.pairs) {
+        await page.locator(".mbtn[data-side=L]", { hasText: a }).first().click();
+        await page.locator(".mbtn[data-side=R]", { hasText: b }).first().click();
+      }
+      await page.waitForSelector(".lfoot.good");
+      await page.click("#go");
+      continue;
+    }
+    if (s.type === "build") await page.fill("#code", s.solution);
+    await page.click("#go");
+    await page.waitForSelector(".lfoot.good", { timeout: 3000 }).catch(() => {});
+    if (!(await page.locator(".lfoot.good").count())) { ok(false, `${lesson.id}: step "${s.type}" was not accepted`); return; }
+    await page.click("#go");
+  }
+}
+const web = PATHS.find((p) => p.id === "web");
+const l1 = web.units[0].lessons[0];
+await go(`#/lesson/${l1.id}`);
+ok(await page.evaluate(() => document.body.classList.contains("focus")), "lesson hides the sidebar");
+await solve(l1);
+await page.waitForSelector(".results");
+const res = await main();
+ok(res.includes("Perfect lesson"), "perfect lesson recognized");
+ok(res.includes("+15"), "15 XP for a perfect first lesson");
+ok((await page.locator(".new-words .tag").count()) === l1.terms.length, "lesson terms added to the notebook");
 
-await page.goto(URL + "#/add");
-await page.fill("[name=term]", "api");
-await page.click("button[type=submit]");
-await page.waitForTimeout(300);
-ok(dialogs.some((d) => d.includes("already")), "duplicate term is detected");
+const prog = PATHS.find((p) => p.id === "prog");
+let solved = 0;
+for (const l of prog.units[0].lessons) {
+  await go(`#/lesson/${l.id}`);
+  await solve(l);
+  if (await page.waitForSelector(".results", { timeout: 3000 }).catch(() => null)) solved++;
+}
+ok(solved === prog.units[0].lessons.length, "solved every Programming unit 1 lesson (includes JS builds)");
 
-await page.goto(URL + "#/home");
-await page.waitForSelector(".stats");
-const homeTxt = await main();
-ok(/3\s*terms|terms/.test(homeTxt) && homeTxt.includes("Review 2 cards"), "home counts 2 due cards: " + homeTxt.match(/Review \d+ cards/));
-await page.screenshot({ path: "home.png" });
+// ---------- 4. wrong answer comes back ----------
+const l2 = web.units[0].lessons[1];
+await go(`#/lesson/${l2.id}`);
+await page.click("#go"); // first step is "learn"
+const wrong = l2.steps[1];
+await page.click(`.opt[data-k="${(wrong.answer + 1) % wrong.options.length}"]`);
+await page.click("#go");
+ok(await page.locator(".lfoot.bad").isVisible(), "wrong answer shows the red footer");
+await page.click("#go"); // "Got it" → next step; the counter now includes the repeated question
+ok((await page.locator("#count").innerText()).endsWith(`/${l2.steps.length + 1}`), "wrong question is added again at the end");
+await page.keyboard.press("Escape");
 
-await page.goto(URL + "#/review");
+// ---------- 5. Today, Practice and Knowledge ----------
+await go("#/home");
+await page.waitForSelector(".plan-step");
+ok(await page.locator(".plan-step").first().evaluate((e) => e.classList.contains("done")), "Today: step 1 done after a lesson");
+ok((await page.locator(".heat i.h1, .heat i.h2, .heat i.h3").count()) >= 1, "habit calendar shows today");
+await go("#/review");
+await page.waitForSelector(".subnav");
+ok((await page.locator(".subnav a").count()) === 2, "Practice has 2 tabs");
 await page.waitForSelector(".flash");
 await page.keyboard.press("Space");
-await page.waitForSelector(".grade");
-await page.screenshot({ path: "review.png" });
-await page.keyboard.press("1"); // forgot -> comes back
-for (let k = 0; k < 10; k++) {
-  if ((await main()).includes("Session complete")) break;
-  await page.keyboard.press("Space");
-  await page.waitForSelector(".grade");
-  await page.keyboard.press("3");
-  await page.waitForTimeout(100);
-}
-const done = await main();
-ok(done.includes("3 cards reviewed"), "review session: 'Again' card repeats, session ends — " + done.split("\n")[0]);
+await page.waitForSelector(".grade", { timeout: 2000 }).catch(() => {});
+if (!(await page.locator(".grade").count())) { await page.fill("#ans", "x"); await page.keyboard.press("Enter"); await page.waitForSelector(".grade"); }
+await page.keyboard.press("3");
+ok(true, "reviewed a flashcard");
+await go("#/notebook");
+await page.waitForSelector("#list li");
+ok((await page.locator(".subnav a").count()) === 4, "Knowledge has 4 tabs");
+ok((await page.locator("#list li").count()) >= l1.terms.length, "notebook lists the learned terms");
+await go("#/brain");
+await page.waitForSelector("#graph canvas", { timeout: 10000 }).catch(() => {});
+ok((await page.locator("#graph canvas").count()) === 1, "Brain draws the 3D graph");
+await go("#/home");
+ok(!(await page.locator("#graph canvas").count()), "leaving Brain stops the 3D view");
 
-await page.goto(URL + "#/home");
-await page.waitForSelector(".stats");
-ok((await main()).includes("Review 1 cards") || (await main()).includes("Review 0 cards"), "due count drops after review: " + (await main()).match(/Review \d+ cards/));
-ok(/3\s*Reviewed today/i.test(await main()), "reviewed-today count is 3");
+// ---------- 6. final project → portfolio ----------
+await go("#/path/prog");
+await page.click("#projDone");
+await page.fill("[name=built]", "Grade calculator with tests");
+await page.click("#projForm button[type=submit]");
+await go("#/portfolio");
+ok((await main()).includes("Grade calculator with tests"), "finished project appears in the portfolio");
 
-await page.goto(URL + "#/notebook");
-await page.fill("#q", "text format");
-await page.waitForTimeout(100);
-ok((await page.locator("#list li").count()) === 1, "search finds by definition");
+// ---------- 7. XSS safety ----------
+await go("#/add");
+await page.fill("[name=term]", "<img src=x onerror=alert(1)>");
+await page.fill("[name=related]", "<script>alert(2)</script>");
+await page.keyboard.press("Control+Enter");
+await page.waitForSelector(".term-detail");
+ok(!(await page.locator("main img, main script").count()), "HTML typed by the user is escaped");
 
-await page.goto(URL + "#/settings");
+// ---------- 8. backup ----------
+await go("#/settings");
 const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#exp")]);
-const file = "backup.json";
-await dl.saveAs(file);
-await page.setInputFiles("#imp", file);
-await page.waitForTimeout(500);
-ok(dialogs.some((d) => d.startsWith("Replace your 2 terms with 2")), "export + import backup works");
+const backup = JSON.parse(await readFile(await dl.path(), "utf8"));
+ok(backup.version === 3 && backup.terms.length > 3, "backup has the terms");
+ok(JSON.parse(backup.extra["studylab.learn"]).projects.prog, "backup has lesson progress and projects");
 
-await page.selectOption("[name=provider]", "ollama");
-ok(await page.locator("fieldset[data-for=ollama]").isVisible(), "settings shows Ollama fields");
-await page.click("#test");
-await page.waitForTimeout(1500);
-const toastTxt = await page.locator(".toast").last().innerText().catch(() => "(no toast)");
-console.log("INFO AI test without Ollama running ->", toastTxt);
-
-console.log(errors.length ? "ERRORS:\n" + errors.join("\n") : "PASS no JS errors");
+ok(!errors.length, "no JavaScript errors" + (errors.length ? ":\n  " + errors.join("\n  ") : ""));
+console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");
 await browser.close();
+server.close();
+process.exit(fails ? 1 : 0);

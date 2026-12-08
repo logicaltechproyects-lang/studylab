@@ -6,8 +6,8 @@ App de escritorio local (Tauri), igual que DIS. Sin cuentas y sin internet; la I
 
 ## Instalar o actualizar (Windows)
 1. Doble clic en **INSTALAR.bat**.
-2. Compila la app (la primera vez tarda unos minutos) y abre el instalador.
-3. Búscala en el menú Inicio como **StudyLab**.
+2. Prueba la app, la compila (la primera vez tarda unos minutos) y la instala sola.
+3. Ábrela desde el Escritorio o el menú Inicio como **StudyLab**. Si alguna prueba falla, no se instala.
 
 Cada vez que Claude agregue algo nuevo, vuelve a ejecutar **INSTALAR.bat**. Tus datos no se borran.
 
@@ -103,7 +103,8 @@ Settings → elige:
 | `src/js/ai.js` | habla con Ollama o Claude |
 | `src/js/backup.js` | respaldos automáticos y exportar |
 | `src-tauri/` | la "carcasa" de escritorio (Rust + Tauri) |
-| `tests/` | pruebas (`node tests/learn-test.mjs`, `node tests/brain-test.mjs`, `node tests/english-test.mjs`) |
+| `tests/` | pruebas: `npm test` corre todas, incluida `e2e.mjs`, que usa la app completa en Chrome |
+| `scripts/accesos.ps1` | rehace los accesos del Escritorio y del menú Inicio |
 
 Probar sin compilar: `npm run web` y abre `http://localhost:5173`.
 Plan de mejoras: ver `PLAN.md`.
