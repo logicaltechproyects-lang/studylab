@@ -4,7 +4,7 @@
 //                       step → practice 10 problems with instant feedback and the full solution
 //   #/math/mixed      → mixed practice: problems from the topics you already practiced (interleaving)
 
-import { TOPICS, GROUPS, getTopic, checkMath, showAnswer, loadMath, saveMath, recordAnswer, topicLevel, MATH_LEVELS, rng } from "./math.js";
+import { TOPICS, GROUPS, getTopic, checkMath, showAnswer, loadMath, saveMath, recordAnswer, topicLevel, MATH_LEVELS, rng, diagnose } from "./math.js";
 import { loadProgress, saveProgress } from "./learn.js";
 import { esc, toast } from "./ui.js";
 import { icon } from "./icons.js";
@@ -130,6 +130,7 @@ function practice(app, h, topic) {
   let right = 0;
   let current = null;
   let answered = false;
+  let hinted = false; // a hint was used: the answer still counts for your level, but gives no XP
 
   document.body.classList.add("focus");
   app.innerHTML = `
@@ -163,8 +164,19 @@ function practice(app, h, topic) {
       <span class="kicker">${esc(t.title)}</span>
       <h2 class="q mq-big">${esc(current.p.q)}</h2>
       <input class="answer big-in" id="ans" placeholder="your answer" autocomplete="off" spellcheck="false">
-      <p class="muted small">Tip: write fractions like 3/5 and negative numbers like -4.</p>
+      <div class="row"><button class="btn ghost small-btn" id="hint" type="button">${icon("circle-help", 15)} Hint</button>
+        <span class="muted small">Write fractions like 3/5 and negative numbers like -4. A hint costs the XP of this problem.</span></div>
+      <p class="hint-box" id="hintBox" hidden></p>
     </div>`;
+    hinted = false;
+    document.getElementById("hint").onclick = () => {
+      hinted = true;
+      const box = document.getElementById("hintBox");
+      box.hidden = false;
+      box.textContent = "First step: " + current.p.steps[0];
+      document.getElementById("hint").disabled = true;
+      document.getElementById("ans").focus();
+    };
     document.getElementById("ans").focus();
   }
 
@@ -178,9 +190,11 @@ function practice(app, h, topic) {
     const mm = loadMath();
     recordAnswer(mm, current.t.id, ok);
     saveMath(mm);
-    if (ok) { right++; addXp(1); }
+    if (ok) { right++; if (!hinted) addXp(1); }
+    const why = ok ? "" : diagnose(current.p, input.value);
     foot.className = `lfoot ${ok ? "good" : "bad"}`;
-    msg.innerHTML = `<b>${ok ? "Correct" : `The answer is ${esc(showAnswer(current.p))}`}</b>
+    msg.innerHTML = `<b>${ok ? (hinted ? "Correct (with a hint)" : "Correct") : `The answer is ${esc(showAnswer(current.p))}`}</b>
+      ${why ? `<p class="mis">Common mistake: ${esc(why)}</p>` : ""}
       <ol class="msteps small-steps">${current.p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
     go.textContent = "Continue";
   }

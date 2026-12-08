@@ -2,7 +2,7 @@
 // Navigation uses the part of the URL after "#", e.g. #/notebook or #/term/abc123.
 
 import { getAllTerms, getTerm, saveTerm, deleteTerm, replaceAll } from "./db.js";
-import { newCard, review, isDue, previewInterval } from "./srs.js";
+import { newCard, review, isDue, previewInterval, isLeech } from "./srs.js";
 import { aiFill, aiCheckSentence, aiOn, loadSettings, saveSettings } from "./ai.js";
 import { POS, isEnglish, findWord, makeCloze, checkAnswer, pickMode, sentenceFor } from "./english.js";
 import { isDesktop, autoBackup, exportBackup, backupFolder, today, restoreExtra } from "./backup.js";
@@ -15,7 +15,7 @@ import { loadContent, inboxCount, restoreApproved } from "./content.js";
 import { viewBrain, refreshBrainFile } from "./brain-view.js";
 import { viewDictionary, viewTermEntry, viewMyWords, termCard } from "./dictionary-view.js";
 import { viewMath, viewMathTopic, viewMathPractice } from "./math-view.js";
-import { loadDict, termOfTheDay, dictStats, stage as dictStage } from "./dictionary/index.js";
+import { loadDict, termOfTheDay, dictStats, findTerm as findDictEntry } from "./dictionary/index.js";
 import { loadMath, TOPICS as MATH_TOPICS } from "./math.js";
 import { SUBJECT_COLORS } from "./brain.js";
 
@@ -740,6 +740,14 @@ async function viewEdit(param = "") {
 
 // ---------- REVIEW (flashcards) ----------
 
+// Hide the word inside its own definition, so "recall" cards don't give the answer away.
+function maskTerm(text, term) {
+  const base = String(term).replace(/\(\)$/, "").trim();
+  if (!base) return text;
+  const re = new RegExp(base.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  return String(text).replace(re, "_____");
+}
+
 const MODE_LABEL = { meaning: "What does it mean?", recall: "Type the word", cloze: "Complete the sentence" };
 
 async function viewReview(subject = "") {
@@ -798,11 +806,11 @@ async function viewReview(subject = "") {
 
     // Typing modes: "recall" (meaning → word) and "cloze" (sentence with a blank).
     const prompt = mode === "recall"
-      ? `<p class="prompt">${esc(t.definition || t.translation)}</p>
+      ? `<p class="prompt">${esc(maskTerm(t.definition || t.translation, t.term))}</p>
          ${t.definition && t.translation ? `<p class="es"><span class="lang">ES</span>${esc(t.translation)}</p>` : ""}`
       : `<p class="cloze">${esc(cloze.before)}<span class="blank">${"_".repeat(Math.max(4, cloze.answer.length))}</span>${esc(cloze.after)}</p>
          <p class="muted small">${t.translation ? `<span class="lang">ES</span>${esc(t.translation)}` : esc(t.definition)}</p>`;
-    const answers = mode === "recall" ? [t.term] : [cloze.answer, t.term];
+    const answers = mode === "recall" ? [t.term, t.term.replace(/\(\)$/, "")] : [cloze.answer, t.term];
 
     app.innerHTML = `${head()}
       <section class="card flash">
@@ -835,9 +843,14 @@ async function viewReview(subject = "") {
       wrong: `<p class="result bad">✗ ${typed.typed ? `You wrote “${esc(typed.typed)}” — ` : ""}the answer is <b>${esc(typed.answer)}</b></p>`,
     }[typed.res] : "";
 
+    // A "leech" (Anki's name): forgotten many times. Repeating it the same way won't help — change the method.
+    const entry = findDictEntry(t.term);
+    const leech = isLeech(t.card) ? `<p class="leech">${icon("flame", 15)} You forgot this card ${t.card.lapses} times. Try a new way:
+      ${entry ? `<a href="#/dict/${entry.id}">explain it in your own words</a>` : `<a href="#/edit/${t.id}">rewrite the definition in your own words</a>`} or write your own example.</p>` : "";
+
     app.innerHTML = `${head()}
       <section class="card flash">
-        ${result}
+        ${result}${leech}
         <h1>${esc(t.term)} ${sayBtn("say")}</h1>
         <span class="tags">${subjectTag(t.subject)}${posTag(t)}</span>
         ${t.translation ? `<p class="es"><span class="lang">ES</span>${esc(t.translation)}</p>` : ""}

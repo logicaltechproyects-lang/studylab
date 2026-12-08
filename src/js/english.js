@@ -59,8 +59,9 @@ export function checkAnswer(input, answers) {
 
 // Which kind of card to show today. New words start with "meaning";
 // once you know them a bit, the app mixes in typing and fill-in-the-blank.
+// Since 4.1 every term (not only English words) can be asked in the 3 ways: recalling the word
+// from its meaning and completing a real sentence are stronger practice than only reading the answer.
 export function pickMode(t) {
-  if (!isEnglish(t)) return "meaning";
   const modes = ["meaning"];
   if (t.definition || t.translation) modes.push("recall");
   const sentences = [t.example, ...(t.sentences || []).map((s) => s.text)].filter(Boolean);

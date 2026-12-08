@@ -54,7 +54,8 @@ export const TOPICS = [
       const a = int(r, 2, 20), b = int(r, 2, 9), c = int(r, 2, 9), e = int(r, 2, 6), d = e * int(r, 1, 9);
       const ans = a + b * c - d / e;
       return { kind: "number", q: `Calculate: ${a} + ${b} × ${c} − ${d} ÷ ${e}`, answer: ans,
-        steps: [`Multiplication first: ${b} × ${c} = ${b * c}`, `Then division: ${d} ÷ ${e} = ${d / e}`, `Now left to right: ${a} + ${b * c} − ${d / e} = ${ans}`] };
+        steps: [`Multiplication first: ${b} × ${c} = ${b * c}`, `Then division: ${d} ÷ ${e} = ${d / e}`, `Now left to right: ${a} + ${b * c} − ${d / e} = ${ans}`],
+        mis: [{ v: ((a + b) * c - d) / e, msg: "You went left to right without priorities. Multiplication and division come before addition and subtraction." }] };
     },
   },
   {
@@ -91,7 +92,8 @@ export const TOPICS = [
     gen(r) {
       const a = nz(r, -9, 9), x = int(r, -10, 10), b = nz(r, -20, 20), c = a * x + b;
       return { kind: "number", q: `Solve for x: ${coef(a)} ${sgn(b)} = ${c}`, answer: x,
-        steps: [`Subtract ${b} from both sides: ${coef(a)} = ${c} − (${b}) = ${c - b}`, `Divide both sides by ${a}: x = ${c - b} ÷ ${a}`, `x = ${x}`] };
+        steps: [`Subtract ${b} from both sides: ${coef(a)} = ${c} − (${b}) = ${c - b}`, `Divide both sides by ${a}: x = ${c - b} ÷ ${a}`, `x = ${x}`],
+        mis: [{ v: (c + b) / a, msg: `Sign mistake: to remove ${sgn(b).replace(" ", "")} you must do the OPPOSITE operation on both sides.` }, { v: -x, msg: "Check the sign of your answer: put it back in the equation and see if both sides are equal." }] };
     },
   },
   {
@@ -104,7 +106,8 @@ export const TOPICS = [
       if (a === c) c = a + 1;
       const x = int(r, -8, 8), b = nz(r, -15, 15), d = (a - c) * x + b;
       return { kind: "number", q: `Solve for x: ${coef(a)} ${sgn(b)} = ${coef(c)} ${sgn(d)}`, answer: x,
-        steps: [`Subtract ${coef(c)} from both sides: ${coef(a - c)} ${sgn(b)} = ${d}`, `Subtract ${b}: ${coef(a - c)} = ${d - b}`, `Divide by ${a - c}: x = ${x}`] };
+        steps: [`Subtract ${coef(c)} from both sides: ${coef(a - c)} ${sgn(b)} = ${d}`, `Subtract ${b}: ${coef(a - c)} = ${d - b}`, `Divide by ${a - c}: x = ${x}`],
+        mis: [{ v: -x, msg: "Your answer has the wrong sign. When a term changes side, its sign changes too." }, { v: (d - b) / (a + c), msg: `You added ${a}x and ${c}x. To move ${coef(c)} to the left side you must SUBTRACT it.` }] };
     },
   },
   {
@@ -117,7 +120,9 @@ export const TOPICS = [
       const sign = pick(r, ["<", ">"]);
       const flip = a < 0 ? (sign === "<" ? ">" : "<") : sign;
       const ans = `x${flip}${x}`;
+      const noFlip = `x${sign}${x}`;
       return { kind: "text", q: `Solve: ${coef(a)} ${sgn(b)} ${sign} ${c}   (answer like x<3)`, answer: ans,
+        mis: a < 0 ? [{ t: noFlip, msg: `You divided by ${a}, a negative number, so the sign must FLIP: ${sign} becomes ${flip}.` }] : [],
         steps: [`Subtract ${b}: ${coef(a)} ${sign} ${c - b}`, `Divide by ${a}${a < 0 ? " — negative, so the sign FLIPS" : ""}`, `Result: ${ans.replace(/([<>])/, " $1 ")}`] };
     },
   },
@@ -146,7 +151,8 @@ export const TOPICS = [
       const m = nz(r, -5, 5), x1 = int(r, -5, 4), dx = int(r, 1, 5), y1 = int(r, -9, 9);
       const x2 = x1 + dx, y2 = y1 + m * dx;
       return { kind: "number", q: `Find the slope between (${x1}, ${y1}) and (${x2}, ${y2}).`, answer: m,
-        steps: [`Change in y: ${y2} − (${y1}) = ${y2 - y1}`, `Change in x: ${x2} − (${x1}) = ${dx}`, `m = ${y2 - y1} ÷ ${dx} = ${m}`] };
+        steps: [`Change in y: ${y2} − (${y1}) = ${y2 - y1}`, `Change in x: ${x2} − (${x1}) = ${dx}`, `m = ${y2 - y1} ÷ ${dx} = ${m}`],
+        mis: [{ v: dx / (y2 - y1), msg: "You divided x by y. Slope is the change in y OVER the change in x (rise over run)." }, { v: -m, msg: "Wrong sign: subtract in the same order on top and bottom (second point minus first point)." }] };
     },
   },
   {
@@ -160,7 +166,8 @@ export const TOPICS = [
       const q = type === "mul" ? `x^${a} · x^${b} = x^?` : type === "div" ? `x^${a} ÷ x^${b} = x^?` : `(x^${a})^${b} = x^?`;
       const rule = type === "mul" ? "add" : type === "div" ? "subtract" : "multiply";
       return { kind: "number", q: `${q}   (write the exponent)`, answer: ans,
-        steps: [`Same base x, so ${rule} the exponents`, `${a} ${type === "mul" ? "+" : type === "div" ? "−" : "×"} ${b} = ${ans}`, `Answer: x^${ans}`] };
+        steps: [`Same base x, so ${rule} the exponents`, `${a} ${type === "mul" ? "+" : type === "div" ? "−" : "×"} ${b} = ${ans}`, `Answer: x^${ans}`],
+        mis: [{ v: type === "mul" ? a * b : a + b, msg: type === "mul" ? "When you MULTIPLY powers with the same base, ADD the exponents (don't multiply them)." : type === "pow" ? "A power of a power MULTIPLIES the exponents (don't add them)." : "When you DIVIDE powers, SUBTRACT the exponents." }] };
     },
   },
   {
@@ -198,7 +205,8 @@ export const TOPICS = [
       const n = int(r, 5, 63), bits = n.toString(2);
       const parts = [...bits].map((b, i) => (b === "1" ? 2 ** (bits.length - 1 - i) : 0)).filter(Boolean);
       return { kind: "number", q: `Convert binary ${bits} to decimal.`, answer: n,
-        steps: [`Positions from the right are worth ${[...bits].map((_, i) => 2 ** (bits.length - 1 - i)).join(", ")}`, `Add the positions with a 1: ${parts.join(" + ")}`, `= ${n}`] };
+        steps: [`Positions from the right are worth ${[...bits].map((_, i) => 2 ** (bits.length - 1 - i)).join(", ")}`, `Add the positions with a 1: ${parts.join(" + ")}`, `= ${n}`],
+        mis: [{ v: parseInt([...bits].reverse().join(""), 2), msg: "You read the bits backwards. The RIGHTMOST bit is worth 1, then 2, 4, 8… going left." }] };
     },
   },
   {
@@ -266,7 +274,8 @@ export const TOPICS = [
     gen(r) {
       const b = int(r, 2, 12), a = int(r, b + 1, 99), q = Math.floor(a / b), rem = a % b;
       return { kind: "number", q: `What is ${a} % ${b}?`, answer: rem,
-        steps: [`How many times does ${b} fit in ${a}? ${q} times (${q} × ${b} = ${q * b})`, `${a} − ${q * b} = ${rem}`, `${a} % ${b} = ${rem}`] };
+        steps: [`How many times does ${b} fit in ${a}? ${q} times (${q} × ${b} = ${q * b})`, `${a} − ${q * b} = ${rem}`, `${a} % ${b} = ${rem}`],
+        mis: [{ v: q, msg: `${q} is how many times ${b} fits (the quotient). Modulo asks for what is LEFT OVER.` }] };
     },
   },
 
@@ -312,6 +321,16 @@ export const getTopic = (id) => TOPICS.find((t) => t.id === id);
 
 // Show an answer nicely (fractions stay fractions).
 export const showAnswer = (p) => p.display ?? (Array.isArray(p.answer) ? (p.ordered ? `x = ${p.answer[0]}, y = ${p.answer[1]}` : p.answer.join(", ")) : String(p.answer));
+
+// If a wrong answer matches a typical mistake, explain that mistake (inspired by Oppia's
+// "misconception" feedback): better than only showing the right answer.
+export function diagnose(problem, input) {
+  for (const m of problem.mis || []) {
+    if (m.t !== undefined && normAnswer(m.t) === normAnswer(input)) return m.msg;
+    if (m.v !== undefined && Number.isFinite(m.v) && checkMath({ kind: "number", answer: m.v }, input) && !checkMath(problem, input)) return m.msg;
+  }
+  return "";
+}
 
 // ---------- progress per topic ----------
 const KEY = "studylab.math";
