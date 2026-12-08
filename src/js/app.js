@@ -7,7 +7,8 @@ import { aiFill, aiCheckSentence, aiOn, loadSettings, saveSettings } from "./ai.
 import { POS, isEnglish, findWord, makeCloze, checkAnswer, pickMode, sentenceFor } from "./english.js";
 import { isDesktop, autoBackup, exportBackup, backupFolder, today, restoreExtra } from "./backup.js";
 import { esc, uid, speak, toast } from "./ui.js";
-import { viewLearn, viewPath, viewLesson, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
+import { viewLearn, viewPath, viewLesson, viewPreview, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
+import { loadContent, inboxCount, restoreApproved } from "./content.js";
 
 export const SUBJECTS = [
   "Programming", "Hardware & Software", "Tools", "Networks", "AI",
@@ -81,6 +82,10 @@ async function updateSidebar() {
   el.className = `streak ${s ? "" : "off"}`;
   el.innerHTML = `<b>${s}</b><span>${s === 1 ? "day" : "days"} in a row<br>${studied ? "done today ✓" : "study today to keep it"}</span>`;
   document.getElementById("goal").innerHTML = sideGoal();
+  const inbox = await inboxCount();
+  const ib = document.getElementById("inboxBadge");
+  ib.hidden = !inbox;
+  ib.textContent = inbox;
 }
 
 // ---------- router ----------
@@ -93,6 +98,7 @@ const routes = {
   learn: () => viewLearn(app, hooks),
   path: (id) => viewPath(app, hooks, id),
   lesson: (id) => viewLesson(app, hooks, id),
+  preview: (file) => viewPreview(app, hooks, file),
   english: viewEnglish,
   notebook: viewNotebook,
   term: viewTerm,
@@ -105,7 +111,7 @@ const routes = {
 async function router() {
   const [name = "home", ...params] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
   const view = routes[name] || viewHome;
-  const navName = name === "path" ? "learn" : name;
+  const navName = ["path", "preview"].includes(name) ? "learn" : name;
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
   document.onkeydown = null; // each view sets its own shortcuts
   document.body.classList.remove("focus"); // the lesson player hides the sidebar
@@ -838,6 +844,7 @@ async function viewSettings() {
       if (!confirm(`Replace your ${count} terms with ${data.terms.length} terms from the backup?`)) return;
       await replaceAll(data.terms.filter((t) => t && t.id && t.term && t.card));
       restoreExtra(data); // lesson progress and review history (backups from v3 on)
+      await restoreApproved(data.content); // lessons you approved
       toast("Backup imported");
       router();
     } catch (err) {
@@ -866,5 +873,8 @@ document.addEventListener("keydown", (e) => {
 if (!isDesktop() && "serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {}); // offline mode is a bonus, not required
 }
-router();
-autoBackup();
+// First add the lessons you approved, then show the screen.
+loadContent().finally(() => {
+  router();
+  autoBackup();
+});

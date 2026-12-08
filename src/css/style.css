@@ -477,7 +477,7 @@ a.pathcard:hover { border-color: var(--c); transform: translateY(-2px); }
 .stop-label span { font-size: .78rem; color: var(--muted); }
 .stop.locked .stop-label { opacity: .5; }
 .stop.trophy.locked .node { filter: grayscale(1); opacity: .45; }
-.stop.trophy.done .node { border-color: var(--warn); box-shadow: 0 6px 0 0 #8a6510, 0 0 24px -6px var(--warn); }
+.stop.trophy.done .node { color: var(--warn); border-color: var(--warn); box-shadow: 0 6px 0 0 #8a6510, 0 0 24px -6px var(--warn); }
 .start-bubble {
   position: absolute; left: 50%; top: -30px; transform: translateX(-50%);
   font-family: var(--mono); font-size: .7rem; font-weight: 700; letter-spacing: .1em;
@@ -629,6 +629,32 @@ main > .lfoot.good, main > .lfoot.bad { animation: slideup .22s ease-out; }
 .burst i:nth-child(3n) { background: var(--warn); }
 .burst i:nth-child(4n) { background: var(--sky); border-radius: 50%; }
 @keyframes fly { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-90px - var(--d) * 25px)); } }
+
+/* inbox: new material from Claude */
+.badge.new { background: var(--accent); color: var(--accent-ink); }
+.tag.new { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-size: .6rem; padding: 0 .4rem; font-weight: 700; }
+.inbox { margin-top: 1rem; }
+.inbox > p { margin: -.5rem 0 .9rem; }
+.inbox-item {
+  --c: var(--accent);
+  display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  background: var(--panel); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line));
+  border-left: 4px solid var(--c); border-radius: var(--radius); padding: 1rem 1.2rem; margin-bottom: .7rem;
+  animation: in .3s ease-out both;
+}
+.inbox-item.broken { --c: var(--danger); opacity: .85; }
+.inbox-item.ideas { --c: var(--sky); }
+.inbox-text { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.inbox-text b { font-size: 1.05rem; }
+.inbox-text .why { color: #c9d6e2; margin: .3rem 0 0; }
+.bad-txt { color: var(--danger); margin: .3rem 0 0; }
+.inbox-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.ideas-list { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-direction: column; gap: .5rem; }
+.ideas-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; background: var(--panel-2); border-radius: 10px; padding: .6rem .8rem; }
+.ideas-list li p { margin: .1rem 0 0; }
+.ideas-list li.answered { opacity: .55; }
+.yn { display: flex; gap: .35rem; flex: none; }
+.small-btn { padding: .35rem .7rem; font-size: .8rem; }
 
 /* ---------- toast messages ---------- */
 .toast {

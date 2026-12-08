@@ -26,6 +26,13 @@ y sigues las lecciones en orden. Cada lección dura de 3 a 6 minutos:
 - Al terminar, las palabras clave de la lección pasan a tu cuaderno como tarjetas de repaso.
 - La etiqueta **CTP** marca los temas que también ves en el colegio.
 
+### Material nuevo cada día (con tu aprobación)
+Todos los días a las 5:00 p. m. Claude prepara una lección nueva y tres propuestas (skill `studylab-lesson`,
+tarea programada "StudyLab: material diario"). Nada entra solo: en **Learn → New from Claude** puedes
+**probar** la lección, **aprobarla** o **rechazarla** con un motivo, y responder Sí o No a cada propuesta.
+Claude lee tus decisiones al día siguiente. Los archivos están en `%APPDATA%\com.logicaltech.studylab\content`.
+Para revisar un archivo a mano: `node scripts/validate-pack.mjs <archivo.json>`.
+
 ## Inglés: cómo usarlo
 - **English** (tecla `E`): escribe la palabra, su significado, el español y **una oración que la use**.
 - En cada palabra, la sección **Use it** te deja escribir tus propias oraciones. Si la IA está encendida, te las corrige.
@@ -68,6 +75,8 @@ Settings → elige:
 | `src/js/learn.js` | reglas de Learn: progreso, desbloqueo, XP, revisar respuestas |
 | `src/js/learn-view.js` | pantallas de Learn: caminos, sendero, lección, resultados |
 | `src/js/paths/` | el contenido de los caminos (una lección = una lista de pasos) |
+| `src/js/content.js` | bandeja de material nuevo: aprobar, rechazar, propuestas |
+| `scripts/validate-pack.mjs` | revisa una lección nueva antes de ponerla en la bandeja |
 | `src/js/ui.js` | ayudantes compartidos (escapar texto, avisos, voz) |
 | `src/js/english.js` | modos de inglés: completar oraciones, revisar respuestas |
 | `src/js/db.js` | guarda los términos (IndexedDB) |

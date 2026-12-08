@@ -51,7 +51,7 @@ export const WEB_PATH = {
             {
               type: "learn",
               title: "Request and response",
-              body: "The question is called a **request** and the answer is a **response**.\n\nThey use a set of rules called **HTTP**. **HTTPS** is the same, but the messages are encrypted (secret), so nobody in the middle can read them. That's the little lock 🔒 in the address bar.",
+              body: "The question is called a **request** and the answer is a **response**.\n\nThey use a set of rules called **HTTP**. **HTTPS** is the same, but the messages are encrypted (secret), so nobody in the middle can read them. That's the little lock icon in the address bar.",
               es: "Pedido = request, respuesta = response. HTTPS = HTTP cifrado (el candadito).",
             },
             {

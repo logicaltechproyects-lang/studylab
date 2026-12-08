@@ -5,6 +5,7 @@
 // In the browser version, "Export" just downloads the file.
 
 import { getAllTerms } from "./db.js";
+import { approvedForBackup } from "./content.js";
 
 export const isDesktop = () => !!window.__TAURI__;
 const KEEP = 14;
@@ -21,7 +22,8 @@ export async function backupJson() {
     const v = localStorage.getItem(k);
     if (v) extra[k] = v;
   }
-  const data = { app: "studylab", version: 3, exportedAt: new Date().toISOString(), terms: await getAllTerms(), extra };
+  const data = { app: "studylab", version: 3, exportedAt: new Date().toISOString(), terms: await getAllTerms(), extra,
+    content: await approvedForBackup() };
   return JSON.stringify(data, null, 2);
 }
 

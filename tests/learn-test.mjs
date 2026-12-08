@@ -4,7 +4,7 @@
 import { PATHS } from "../src/js/paths/index.js";
 import {
   allLessons, lessonState, nextLesson, finishLesson, pathProgress, loadProgress, saveProgress,
-  checkFill, checkOrder, checkTyped, runChecks, runJsTests, shuffle, weekXp,
+  checkFill, checkOrder, checkTyped, runChecks, runJsTests, shuffle, weekXp, validateLesson, validatePack, mergePack,
 } from "../src/js/learn.js";
 
 let fails = 0;
@@ -92,6 +92,26 @@ ok(runChecks("<h1>Hi</h1>", [{ re: "<h1>", msg: "x" }, { re: "<p>", msg: "need p
 ok(runJsTests("function f(){ throw new Error('boom') }", [{ call: "f()", expect: 1 }])[0].error === "boom", "js tests catch errors");
 const sh = shuffle([1, 2, 3, 4], () => 0.99);
 ok(sh.join() !== "1,2,3,4" && sh.length === 4, "shuffle never returns the solved order");
+
+// ---------- 3. new lessons from the inbox ----------
+for (const l of allLessons(web)) { const bad = validateLesson(l); ok(!bad.length, `${l.id}: validateLesson ${bad.join("; ")}`); }
+const draft = JSON.parse(JSON.stringify(allLessons(web)[0]));
+delete draft.unit; delete draft.unitIndex; delete draft.index;
+draft.id = "web-7-1";
+const pack = { kind: "lesson", pathId: "web", unit: { id: "web-u7", title: "Extra", es: "Extra" }, lesson: draft };
+const paths2 = JSON.parse(JSON.stringify(PATHS.map((p) => ({ ...p }))));
+ok(validatePack(pack, paths2).length === 0, "a good lesson pack is valid");
+ok(validatePack({ ...pack, lesson: { ...draft, id: "web-1-1" } }, paths2).some((m) => m.includes("already exists")), "repeated id is rejected");
+ok(validateLesson({ ...draft, steps: [{ type: "choice", q: "x", options: ["a", "b"], answer: 5 }] }).length > 0, "broken lesson is rejected");
+mergePack(paths2, pack);
+ok(paths2[0].units.at(-1).lessons[0].id === "web-7-1", "approved lesson goes into a new unit at the end");
+mergePack(paths2, { kind: "lesson", pathId: "web", unit: { id: "web-u7", title: "Extra" }, lesson: { ...draft, id: "web-7-2" } });
+ok(paths2[0].units.at(-1).lessons.length === 2, "second lesson joins the same unit");
+mergePack(paths2, { kind: "path", path: { id: "auto", title: "Automation", es: "Automatización", goal: "x" } });
+mergePack(paths2, { kind: "lesson", pathId: "auto", unit: { id: "auto-u1", title: "Basics" }, lesson: { ...draft, id: "auto-1-1" } });
+const auto = paths2.find((p) => p.id === "auto");
+ok(!auto.soon && auto.units[0].lessons.length === 1, "a coming-soon path opens with its first lesson");
+ok(validatePack({ kind: "proposals", items: [{ id: "a", title: "b" }] }, paths2).length === 0, "proposals pack is valid");
 
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");
 process.exit(fails ? 1 : 0);

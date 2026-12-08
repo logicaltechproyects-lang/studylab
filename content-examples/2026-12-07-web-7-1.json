@@ -1,0 +1,94 @@
+{
+  "kind": "lesson",
+  "pathId": "web",
+  "unit": { "id": "web-u7", "title": "Level up your catalog", "es": "Mejora tu catálogo" },
+  "why": "Slow photos are the #1 reason a catalog feels bad on a phone. This lesson makes yours load fast.",
+  "createdAt": "2026-12-07",
+  "lesson": {
+    "id": "web-7-1",
+    "title": "Images that load fast",
+    "es": "Imágenes que cargan rápido",
+    "subject": "Programming",
+    "school": false,
+    "minutes": 5,
+    "steps": [
+      {
+        "type": "learn",
+        "title": "Photos are the heaviest part",
+        "body": "A photo straight from a phone can weigh **3–5 MB**. A catalog with 20 of those is like downloading a small video — on mobile data it's **slow**, and many customers leave before it loads.\n\nThe fix has 3 parts: the right **format**, the right **size**, and loading images **only when needed**.",
+        "es": "Las fotos son lo más pesado. Se arregla con buen formato, buen tamaño y cargándolas solo cuando hacen falta."
+      },
+      {
+        "type": "learn",
+        "title": "Choose the format",
+        "body": "**JPG** → photos. **PNG** → graphics that need a transparent background. **SVG** → logos and icons (they stay sharp at any size).\n\n**WebP** is a modern format that is usually **25–35% smaller** than JPG with the same quality. Every modern browser supports it.",
+        "es": "JPG para fotos, PNG para transparencias, SVG para logos, y WebP: fotos más livianas."
+      },
+      {
+        "type": "match",
+        "q": "Match each image with the best format.",
+        "pairs": [
+          ["product photo", "WebP"],
+          ["business logo", "SVG"],
+          ["sticker with transparent background", "PNG"]
+        ]
+      },
+      {
+        "type": "choice",
+        "q": "A client sends a 4 MB photo of a cake. What do you do before putting it in the catalog?",
+        "options": [
+          "Use it as it is, it looks better",
+          "Resize it to about 1200 px wide and save it as WebP",
+          "Convert it to PNG",
+          "Put it inside a PDF"
+        ],
+        "answer": 1,
+        "why": "Phones don't need more than ~1200 px. Resized + WebP usually ends around **100–200 KB** — 20 times lighter."
+      },
+      {
+        "type": "learn",
+        "title": "Lazy loading",
+        "body": "Add `loading=\"lazy\"` to an image and the browser waits to download it until the customer **scrolls near it**. The top of the page appears much faster.\n\nAlso write `width` and `height`: the browser saves the space before the photo arrives, so the page **doesn't jump**.",
+        "code": "<img src=\"tamal.webp\" alt=\"Tamal de cerdo\"\n     width=\"400\" height=\"300\" loading=\"lazy\">",
+        "es": "loading=\"lazy\" carga la foto cuando te acercas a ella. width y height evitan que la página salte."
+      },
+      {
+        "type": "fill",
+        "q": "Make this image load only when the customer gets near it.",
+        "code": "<img src=\"pan.webp\" alt=\"Pan casero\" loading=\"___\">",
+        "answers": ["lazy"],
+        "why": "`loading=\"lazy\"` = download later, when it's needed."
+      },
+      {
+        "type": "choice",
+        "q": "Which image should **NOT** use `loading=\"lazy\"`?",
+        "options": [
+          "The big photo at the very top of the page",
+          "Product number 15 of the list",
+          "A photo in the footer",
+          "The photos of the reviews at the bottom"
+        ],
+        "answer": 0,
+        "why": "The first image is seen **immediately**. Making it lazy would delay what the customer sees first."
+      },
+      {
+        "type": "build",
+        "q": "Write an `<img>` for `cafe.webp` with an `alt`, `width=\"400\"`, `height=\"300\"` and lazy loading.",
+        "starter": "<!-- write the image here -->\n",
+        "checks": [
+          { "re": "<img[^>]*src=[\"']cafe\\.webp[\"']", "msg": "Use src=\"cafe.webp\"" },
+          { "re": "<img[^>]*alt=[\"'][^\"']+[\"']", "msg": "Describe the image with alt=\"…\"" },
+          { "re": "<img[^>]*width=[\"']400[\"']", "msg": "Add width=\"400\"" },
+          { "re": "<img[^>]*height=[\"']300[\"']", "msg": "Add height=\"300\"" },
+          { "re": "<img[^>]*loading=[\"']lazy[\"']", "msg": "Add loading=\"lazy\"" }
+        ],
+        "solution": "<img src=\"cafe.webp\" alt=\"Café chorreado en taza de barro\" width=\"400\" height=\"300\" loading=\"lazy\">"
+      }
+    ],
+    "terms": [
+      { "term": "WebP", "definition": "A modern image format that makes photos smaller than JPG with similar quality.", "translation": "WebP (formato de imagen)", "example": "Convert the product photos to WebP." },
+      { "term": "lazy loading", "definition": "Loading images only when the visitor scrolls near them, so the page opens faster.", "translation": "carga diferida", "example": "Lazy loading made the catalog open in one second." },
+      { "term": "image compression", "definition": "Making an image file smaller, usually by lowering its size or quality a little.", "translation": "compresión de imágenes", "example": "Image compression cut the page weight by 90%." }
+    ]
+  }
+}

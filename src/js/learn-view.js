@@ -13,6 +13,7 @@ import {
 import { getAllTerms, saveTerm } from "./db.js";
 import { newCard } from "./srs.js";
 import { esc, md, mdLine, uid, toast } from "./ui.js";
+import { listInbox, approve, reject, answerProposal, packTitle } from "./content.js";
 
 // ---------- small pieces ----------
 
@@ -27,6 +28,10 @@ function ring(value, max, size = 84, stroke = 8) {
       stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
   </svg>`;
 }
+
+// Simple line icons (no emojis).
+const LOCK = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>`;
+const CUP = `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>`;
 
 const ctp = (l) => (l.school ? `<span class="tag ctp" title="This topic is also in the CTP program">CTP</span>` : "");
 
@@ -105,7 +110,7 @@ export function viewLearn(app, h) {
           <div class="goal-ring">${ring(today, p.goal)}<span><b>${today}</b><small>/${p.goal} XP</small></span></div>
           <div>
             <h2>Daily goal</h2>
-            <p class="muted small">${today >= p.goal ? "Goal done today. 🔥" : `${p.goal - today} XP to go — about ${Math.ceil((p.goal - today) / 10)} lesson${p.goal - today > 10 ? "s" : ""}.`}</p>
+            <p class="muted small">${today >= p.goal ? "Goal done for today." : `${p.goal - today} XP to go — about ${Math.ceil((p.goal - today) / 10)} lesson${p.goal - today > 10 ? "s" : ""}.`}</p>
           </div>
         </div>
         <div class="week" aria-label="XP in the last 7 days">
@@ -121,10 +126,12 @@ export function viewLearn(app, h) {
       </aside>
     </section>
 
-    <h2 class="section-title">Paths <span class="muted small">one ready · more on the way</span></h2>
+    <div id="inbox"></div>
+    <h2 class="section-title">Paths <span class="muted small">${PATHS.filter((x) => !x.soon).length} ready · more on the way</span></h2>
     <div class="paths">${cards}</div>
   `;
 
+  renderInbox(app, h);
   app.querySelectorAll("[data-goal]").forEach((b) => (b.onclick = () => {
     const q = loadProgress();
     q.goal = +b.dataset.goal;
@@ -158,20 +165,20 @@ export function viewPath(app, h, id) {
       const st = lessonState(path, l.id, p);
       const x = ZIG[n++ % ZIG.length];
       const best = p.done[l.id]?.best === 0;
-      const icon = st === "done" ? (best ? "★" : "✓") : st === "current" ? "▶" : "🔒";
+      const icon = st === "done" ? (best ? "★" : "✓") : st === "current" ? "▶" : LOCK;
       return `
         <div class="stop ${st}" style="--x:${x}px">
           ${st === "current" ? `<span class="start-bubble">${pr.done ? "NEXT" : "START"}</span>` : ""}
           <a class="node ${st} ${best ? "perfect" : ""}" href="#/lesson/${l.id}" data-state="${st}" aria-label="${esc(l.title)} (${st})">${icon}</a>
           <div class="stop-label">
             <b>${esc(l.title)}</b>
-            <span>${esc(l.es)} · ${l.minutes} min ${ctp(l)}</span>
+            <span>${esc(l.es)} · ${l.minutes} min ${ctp(l)}${l.fromInbox && st !== "done" ? ` <span class="tag new">NEW</span>` : ""}</span>
           </div>
         </div>`;
     }).join("");
     const x = ZIG[n++ % ZIG.length];
     const trophy = `<div class="stop trophy ${unitDone(u, p) ? "done" : "locked"}" style="--x:${x}px">
-        <span class="node trophy">🏆</span>
+        <span class="node trophy">${CUP}</span>
         <div class="stop-label"><b>${unitDone(u, p) ? "Unit complete!" : "Unit trophy"}</b>
           <span>${unitDone(u, p) ? "Its words are in your flashcards." : "Finish the unit to win it."}</span></div>
       </div>`;
@@ -206,7 +213,7 @@ export function viewPath(app, h, id) {
 
   app.querySelectorAll(".node[data-state=locked]").forEach((a) => (a.onclick = (e) => {
     e.preventDefault();
-    toast("Finish the lessons before this one first 🔒", "err");
+    toast("Finish the previous lessons first.", "err");
   }));
   // Scroll so the current lesson is visible.
   requestAnimationFrame(() => app.querySelector(".stop.current")?.scrollIntoView({ block: "center" }));
@@ -226,11 +233,23 @@ export function viewLesson(app, h, id) {
   const { path, lesson } = found;
   const p = loadProgress();
   if (lessonState(path, id, p) === "locked") {
-    toast("That lesson is still locked 🔒", "err");
+    toast("That lesson is still locked.", "err");
     location.hash = `#/path/${path.id}`;
     return;
   }
+  playLesson(app, h, path, lesson, {});
+}
 
+// #/preview/FILE — try a lesson from the inbox BEFORE approving it (no XP, nothing is saved).
+export async function viewPreview(app, h, file) {
+  const item = (await listInbox()).find((x) => x.file === file);
+  if (!item || item.pack?.kind !== "lesson" || item.problems.length) { location.hash = "#/learn"; return; }
+  const path = PATHS.find((x) => x.id === item.pack.pathId) || PATHS[0];
+  playLesson(app, h, path, item.pack.lesson, { preview: file });
+}
+
+function playLesson(app, h, path, lesson, opts) {
+  const exitTo = opts.preview ? "#/learn" : `#/path/${path.id}`;
   document.body.classList.add("focus");
   const queue = lesson.steps.map((s, k) => ({ ...s, k }));
   const questions = lesson.steps.filter(isQuestion).length;
@@ -266,7 +285,7 @@ export function viewLesson(app, h, id) {
   document.getElementById("quit").onclick = quit;
   function quit() {
     if (pos === 0 || confirm("Quit this lesson? You will start it again from the beginning.")) {
-      location.hash = `#/path/${path.id}`;
+      location.hash = exitTo;
     }
   }
 
@@ -555,6 +574,7 @@ export function viewLesson(app, h, id) {
   // ----- the end of the lesson -----
   async function done() {
     document.onkeydown = null;
+    if (opts.preview) return previewEnd();
     const prog = loadProgress();
     const first = !prog.done[lesson.id];
     const xp = finishLesson(prog, lesson.id, mistakes);
@@ -595,7 +615,114 @@ export function viewLesson(app, h, id) {
     document.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("nextBtn")?.click(); };
   }
 
+  // End of a PREVIEW: nothing was saved. Now you decide.
+  function previewEnd() {
+    foot.remove();
+    document.body.classList.remove("focus");
+    const acc = questions ? Math.round(((questions - missed.size) / questions) * 100) : 100;
+    app.innerHTML = `
+      <section class="results" style="--c:${path.color}">
+        <span class="node big current">?</span>
+        <p class="eyebrow">Preview finished · nothing was saved</p>
+        <h1>Do you want this lesson?</h1>
+        <p class="muted">${esc(lesson.title)} · you got ${acc}% right the first time</p>
+        <div class="row center">
+          <button class="btn primary big" id="ap">✓ Approve</button>
+          <button class="btn ghost danger" id="rj">✕ Reject</button>
+          <a class="btn" href="#/learn">Decide later</a>
+        </div>
+      </section>`;
+    document.getElementById("ap").onclick = async () => {
+      try { await approve(opts.preview); toast("Approved — it's in your path now ✓"); location.hash = `#/path/${path.id}`; h.updateSidebar(); }
+      catch (err) { toast(err.message, "err"); }
+    };
+    document.getElementById("rj").onclick = async () => {
+      const reason = prompt("Why don't you want it? (optional — it helps Claude make better lessons)", "");
+      if (reason === null) return;
+      await reject(opts.preview, reason.trim());
+      toast("Rejected. Claude will read your reason.");
+      location.hash = "#/learn";
+      h.updateSidebar();
+    };
+  }
+
   show();
+}
+
+// ---------- the inbox: new material from Claude, waiting for your OK ----------
+
+async function renderInbox(app, h) {
+  const box = app.querySelector("#inbox");
+  if (!box) return;
+  let items;
+  try { items = await listInbox(); } catch { return; }
+  if (!items.length) { box.innerHTML = ""; return; }
+  items.sort((x, y) => (x.pack?.kind === "proposals") - (y.pack?.kind === "proposals")); // lessons first, ideas last
+
+  const lessonCard = ({ file, pack, problems }) => {
+    const l = pack?.lesson;
+    const path = PATHS.find((x) => x.id === pack?.pathId);
+    const qs = l ? l.steps.filter(isQuestion).length : 0;
+    return `<div class="inbox-item ${problems.length ? "broken" : ""}" style="--c:${path?.color || "var(--accent)"}">
+      <div class="inbox-text">
+        <span class="eyebrow">${pack?.kind === "path" ? "New path" : `${esc(path?.title || pack?.pathId || "?")} · ${esc(pack?.unit?.title || "")}`}</span>
+        <b>${esc(packTitle(pack))}</b>
+        ${l ? `<span class="muted small">${esc(l.es)} · ${l.minutes} min · ${qs} questions · ${(l.terms || []).length} new words ${ctp(l)}</span>` : ""}
+        ${pack?.kind === "path" ? `<span class="muted small">${esc(pack.path.goal)}</span>` : ""}
+        ${pack?.why ? `<p class="why small">${mdLine(pack.why)}</p>` : ""}
+        ${problems.length ? `<p class="small bad-txt">Problems: ${esc(problems.join("; "))}</p>` : ""}
+      </div>
+      <div class="inbox-actions">
+        ${l && !problems.length ? `<a class="btn" href="#/preview/${encodeURIComponent(file)}">▶ Try it</a>` : ""}
+        ${!problems.length ? `<button class="btn primary" data-approve="${esc(file)}">✓ Approve</button>` : ""}
+        <button class="btn ghost danger" data-reject="${esc(file)}">✕ ${problems.length ? "Remove" : "Reject"}</button>
+      </div>
+    </div>`;
+  };
+
+  const proposalCard = ({ file, pack }) => `
+    <div class="inbox-item ideas">
+      <div class="inbox-text" style="flex:1">
+        <span class="eyebrow">Ideas for what's next${pack.date ? ` · ${esc(pack.date)}` : ""}</span>
+        <ul class="ideas-list">${pack.items.map((i) => `
+          <li class="${i.answer ? `answered ${i.answer}` : ""}">
+            <div><b>${esc(i.title)}</b>${i.type ? ` <span class="tag">${esc(i.type)}</span>` : ""}
+              ${i.why ? `<p class="muted small">${mdLine(i.why)}</p>` : ""}</div>
+            ${i.answer ? `<span class="small mono">${i.answer === "yes" ? "Accepted" : "Declined"}</span>` : `
+            <span class="yn"><button class="btn small-btn" data-yes="${esc(i.id)}" data-file="${esc(file)}">Yes</button>
+              <button class="btn small-btn ghost" data-no="${esc(i.id)}" data-file="${esc(file)}">No</button></span>`}
+          </li>`).join("")}</ul>
+      </div>
+    </div>`;
+
+  const n = items.length;
+  box.innerHTML = `
+    <section class="inbox">
+      <h2 class="section-title">New from Claude <span class="muted small">${n} waiting for your OK</span></h2>
+      <p class="muted small">Claude prepares new material every day. Try it, then approve it to add it to your path — or reject it and say why.</p>
+      ${items.map((x) => (x.pack?.kind === "proposals" && !x.problems.length ? proposalCard(x) : lessonCard(x))).join("")}
+    </section>`;
+
+  const again = () => { renderInbox(app, h); h.updateSidebar(); };
+  box.querySelectorAll("[data-approve]").forEach((b) => (b.onclick = async () => {
+    try { await approve(b.dataset.approve); toast("Approved — it's in your path now ✓"); viewLearn(app, h); h.updateSidebar(); }
+    catch (err) { toast(err.message, "err"); }
+  }));
+  box.querySelectorAll("[data-reject]").forEach((b) => (b.onclick = async () => {
+    const reason = prompt("Why don't you want it? (optional — it helps Claude make better lessons)", "");
+    if (reason === null) return;
+    await reject(b.dataset.reject, reason.trim());
+    toast("Rejected. Claude will read your reason.");
+    again();
+  }));
+  const answer = (b, ans) => async () => {
+    const note = ans === "no" ? (prompt("Any comment? (optional)", "") || "") : "";
+    await answerProposal(b.dataset.file, b.dataset.yes || b.dataset.no, ans, note.trim());
+    toast(ans === "yes" ? "Accepted. Claude will work on it." : "Declined.");
+    again();
+  };
+  box.querySelectorAll("[data-yes]").forEach((b) => (b.onclick = answer(b, "yes")));
+  box.querySelectorAll("[data-no]").forEach((b) => (b.onclick = answer(b, "no")));
 }
 
 // Put the lesson's key words in the Notebook (skips words you already have).

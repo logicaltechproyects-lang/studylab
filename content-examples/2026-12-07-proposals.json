@@ -1,0 +1,9 @@
+{
+  "kind": "proposals",
+  "date": "2026-12-07",
+  "items": [
+    { "id": "search-box", "type": "lesson", "title": "Next lesson: a search box for the catalog", "why": "Customers find a product in 2 seconds. You practice JavaScript `filter` and events." },
+    { "id": "path-auto", "type": "new path", "title": "Open the Automation path", "why": "Google Sheets, forms and simple bots — services you can sell to the same businesses." },
+    { "id": "test-out", "type": "app idea", "title": "\"Test out\": a quick exam to skip a unit you already know", "why": "So you don't repeat what you already learned in the CTP." }
+  ]
+}

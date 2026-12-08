@@ -147,3 +147,100 @@ export function shuffle(list, rnd = Math.random) {
 
 // Is this step a question (something you answer) or only an explanation?
 export const isQuestion = (step) => step.type !== "learn";
+
+// ---------- checking NEW lessons (made by Claude every day) ----------
+
+const STEP_TYPES = ["learn", "choice", "type", "fill", "order", "match", "build"];
+export const SUBJECTS_OK = ["Programming", "Hardware & Software", "Tools", "Networks", "AI", "Math", "English", "Economy", "Other"];
+
+// Returns a list of problems. An empty list means the lesson is OK.
+// The tests use it too, so built-in lessons and new lessons follow the same rules.
+export function validateLesson(l) {
+  const bad = [];
+  const need = (cond, msg) => { if (!cond) bad.push(msg); };
+  if (!l || typeof l !== "object") return ["lesson is missing"];
+  need(typeof l.id === "string" && /^[a-z0-9-]+$/.test(l.id), "id must use a-z, 0-9 and -");
+  need(l.title && l.es, "needs title and es");
+  need(SUBJECTS_OK.includes(l.subject), `subject must be one of: ${SUBJECTS_OK.join(", ")}`);
+  need(Number.isFinite(l.minutes), "needs minutes");
+  need(Array.isArray(l.steps) && l.steps.length >= 4, "needs at least 4 steps");
+  need(Array.isArray(l.steps) && l.steps.some((s) => s.type !== "learn"), "needs questions");
+  need((l.terms || []).every((t) => t.term && t.definition && t.translation), "every term needs term, definition and translation");
+  (l.steps || []).forEach((s, k) => {
+    const at = `step ${k + 1} (${s?.type})`;
+    if (!STEP_TYPES.includes(s?.type)) return bad.push(`${at}: unknown type`);
+    try {
+      switch (s.type) {
+        case "learn": need(s.title && s.body, `${at}: needs title and body`); break;
+        case "choice":
+          need(Array.isArray(s.options) && s.options.length >= 2 && s.answer >= 0 && s.answer < s.options.length, `${at}: answer index is wrong`);
+          need(new Set(s.options).size === s.options.length, `${at}: repeated options`);
+          break;
+        case "type": need(s.q && s.answers?.length && checkTyped(s.answers[0], s.answers) === "right", `${at}: needs q and answers`); break;
+        case "fill":
+          need(String(s.code).split("___").length === 2, `${at}: needs exactly one ___`);
+          need(s.answers?.length && checkFill(s.answers[0], s.answers), `${at}: needs answers`);
+          break;
+        case "order": need(s.items?.length >= 3 && new Set(s.items).size === s.items.length, `${at}: needs 3+ different items`); break;
+        case "match": {
+          const L = (s.pairs || []).map((p) => p[0]); const R = (s.pairs || []).map((p) => p[1]);
+          need(L.length >= 3 && new Set(L).size === L.length && new Set(R).size === R.length, `${at}: needs 3+ pairs, no repeats`);
+          break;
+        }
+        case "build":
+          need(typeof s.starter === "string" && typeof s.solution === "string", `${at}: needs starter and solution`);
+          if (s.mode === "js") {
+            need(runJsTests(s.solution, s.tests || []).every((r) => r.ok) && s.tests?.length, `${at}: solution must pass its tests`);
+            need(runJsTests(s.starter, s.tests || []).some((r) => !r.ok), `${at}: starter must not pass yet`);
+          } else {
+            need(s.checks?.length && runChecks(s.solution, s.checks).length === 0, `${at}: solution must pass its checks`);
+            need(runChecks(s.starter, s.checks || []).length > 0, `${at}: starter must not pass yet`);
+          }
+          break;
+      }
+    } catch (err) {
+      bad.push(`${at}: ${err.message}`);
+    }
+  });
+  return bad;
+}
+
+// A "pack" is one file that Claude leaves in the inbox. Kinds:
+//   { kind: "lesson", pathId, unit: { id, title, es }, lesson: {...} }
+//   { kind: "path", path: { id, title, es, icon, color, goal } }   → opens a "coming soon" path (or a new one)
+//   { kind: "proposals", date, items: [{ id, title, why, type }] }
+export function validatePack(pack, paths) {
+  if (!pack || typeof pack !== "object") return ["not a JSON object"];
+  if (pack.kind === "lesson") {
+    const bad = validateLesson(pack.lesson);
+    if (!pack.unit?.id || !pack.unit?.title) bad.push("needs unit.id and unit.title");
+    const exists = paths.some((p) => (p.units || []).some((u) => u.lessons.some((l) => l.id === pack.lesson?.id)));
+    if (exists) bad.push(`a lesson with id "${pack.lesson.id}" already exists`);
+    return bad;
+  }
+  if (pack.kind === "path") {
+    const p = pack.path || {};
+    return p.id && p.title && p.es && p.goal ? [] : ["path needs id, title, es and goal"];
+  }
+  if (pack.kind === "proposals") {
+    return Array.isArray(pack.items) && pack.items.every((i) => i.id && i.title) ? [] : ["proposals need items with id and title"];
+  }
+  return [`unknown kind "${pack.kind}"`];
+}
+
+// Put an approved pack inside the paths (changes the `paths` list).
+export function mergePack(paths, pack) {
+  if (pack.kind === "path") {
+    const old = paths.find((p) => p.id === pack.path.id);
+    const ready = { icon: "✦", color: "#3dfcb4", ...pack.path, units: old?.units || [], soon: false };
+    if (old) Object.assign(old, ready); else paths.push(ready);
+    return;
+  }
+  if (pack.kind !== "lesson") return;
+  let path = paths.find((p) => p.id === pack.pathId);
+  if (!path) return;
+  if (path.soon) { path.soon = false; path.units = path.units || []; }
+  let unit = path.units.find((u) => u.id === pack.unit.id);
+  if (!unit) { unit = { id: pack.unit.id, title: pack.unit.title, es: pack.unit.es || "", lessons: [] }; path.units.push(unit); }
+  unit.lessons.push({ ...pack.lesson, fromInbox: true });
+}
