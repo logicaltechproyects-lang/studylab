@@ -656,6 +656,66 @@ main > .lfoot.good, main > .lfoot.bad { animation: slideup .22s ease-out; }
 .yn { display: flex; gap: .35rem; flex: none; }
 .small-btn { padding: .35rem .7rem; font-size: .8rem; }
 
+/* ---------- BRAIN: 3D graph ---------- */
+body.brain-mode main { padding: 0; }
+body.brain-mode main > * { max-width: none; }
+.brain { position: relative; height: 100vh; overflow: hidden;
+  background: radial-gradient(1200px 700px at 60% 40%, rgba(61, 252, 180, .05), transparent 60%), radial-gradient(900px 600px at 20% 80%, rgba(56, 189, 248, .05), transparent 60%), var(--bg); }
+.brain-canvas { position: absolute; inset: 0; cursor: grab; }
+.brain-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; flex-wrap: wrap;
+  padding: 1.6rem clamp(1.2rem, 3vw, 2.4rem);
+  background: linear-gradient(var(--bg) 10%, transparent);
+}
+.brain-top > * { pointer-events: auto; }
+.brain-top h1 { margin: .1rem 0 .2rem; font-size: 2rem; }
+.brain-top p { margin: 0; }
+.brain-tools { display: flex; flex-direction: column; align-items: flex-end; gap: .6rem; max-width: 560px; }
+.brain-tools input { width: 280px; background: rgba(10, 13, 18, .85); backdrop-filter: blur(6px); }
+.brain-filters { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .1rem; }
+.brain-filters .tag { background: rgba(10, 13, 18, .8); }
+.brain-panel {
+  position: absolute; z-index: 4; right: 1.2rem; top: 9.5rem; bottom: 3.5rem; width: 320px; overflow-y: auto;
+  background: rgba(16, 21, 28, .92); backdrop-filter: blur(10px);
+  border: 1px solid var(--line-2); border-radius: var(--radius); padding: 1.3rem 1.3rem 1rem;
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, .7); animation: panelin .25s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes panelin { from { opacity: 0; transform: translateX(14px); } }
+.brain-panel h2 { margin: .2rem 0 .4rem; font-size: 1.35rem; }
+.brain-panel .close { position: absolute; top: .7rem; right: .7rem; font-size: .9rem; }
+.brain-panel .btn { margin: .6rem 0 .2rem; }
+.mastery { display: flex; align-items: center; gap: .6rem; margin: .4rem 0; }
+.mastery .bar { flex: 1; margin: 0; }
+.mastery .bar span { background: var(--c); }
+.nb-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .2rem; }
+.nb-list li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.nb-list .link { display: inline-flex; align-items: center; gap: .45rem; color: var(--text); font-size: .88rem; text-align: left; }
+.nb-list i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.brain-legend {
+  position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; gap: 1.2rem; flex-wrap: wrap;
+  padding: .8rem clamp(1.2rem, 3vw, 2.4rem); color: var(--muted); background: linear-gradient(transparent, var(--bg) 70%);
+}
+.brain-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.lg { display: inline-block; border-radius: 50%; background: var(--accent); }
+.lg.lg-path { width: 14px; height: 14px; }
+.lg.lg-unit { width: 10px; height: 10px; opacity: .85; }
+.lg.lg-lesson { width: 8px; height: 8px; opacity: .8; }
+.lg.lg-term { width: 6px; height: 6px; background: var(--sky); }
+.brain-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.blabel {
+  position: absolute; left: 0; top: 0; white-space: nowrap; opacity: 0; transition: opacity .2s;
+  font-size: .72rem; color: #c9d6e2; text-shadow: 0 1px 3px #000, 0 0 8px #000; will-change: transform;
+}
+.blabel.path { font-size: .95rem; font-weight: 700; color: var(--text); letter-spacing: -.01em; }
+.blabel.subject { font-family: var(--mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+.blabel.unit { font-size: .8rem; font-weight: 500; color: #dfe7ef; }
+.blabel.term { font-family: var(--mono); font-size: .68rem; color: #a9bccd; }
+.brain-empty { position: absolute; z-index: 5; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 440px; text-align: center; }
+.brain-tip { background: rgba(16, 21, 28, .95); border: 1px solid var(--line-2); border-radius: 8px; padding: .4rem .6rem; font-family: var(--sans); display: flex; flex-direction: column; max-width: 260px; }
+.brain-tip span { color: var(--muted); font-size: .75rem; }
+.scene-tooltip { color: var(--text) !important; }
+
 /* ---------- toast messages ---------- */
 .toast {
   position: fixed; bottom: 1.5rem; left: calc(50% + var(--side) / 2); transform: translateX(-50%);

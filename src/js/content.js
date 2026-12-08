@@ -167,3 +167,8 @@ export async function restoreApproved(files) {
     }
   }
 }
+
+// brain.md: a short summary of what you know, for Claude (written when the app opens and after lessons).
+export async function writeBrainFile(text) {
+  try { await fs().write("brain.md", text); } catch (err) { console.warn("Could not write brain.md:", err); }
+}

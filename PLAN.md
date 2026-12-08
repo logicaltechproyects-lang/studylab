@@ -33,7 +33,14 @@ Oppia, freeCodeCamp, WordPecker y Anki. Diseño: `docs/superpowers/specs/2026-12
 - Primer camino: **Web for Business** (6 unidades, 18 lecciones): de cómo funciona la web a publicar y vender un catálogo.
 - El progreso entra en los respaldos.
 
-### Siguiente: más caminos + lecciones con IA
+### ✅ v3.1 — Bandeja diaria y Brain 3D (hecho, 2026-12-07)
+- Claude prepara cada día una lección y 3 propuestas (skill `studylab-lesson`); se aprueban en la app.
+- **Brain**: grafo 3D de lo estudiado (tipo Obsidian) + `brain.md` para que Claude se ubique.
+
+### Siguiente: navegador con filtro de herramientas
+- Pestaña de navegación (motor de Edge/Chromium) que reúna y filtre top skills, plugins y herramientas.
+
+### Más adelante: más caminos + lecciones con IA
 - Botón **"Quiero aprender sobre…"**: la IA (Ollama o Claude) arma una lección con los mismos ejercicios.
 - Caminos nuevos (ya aparecen como "coming soon"): **Automation**, **AI for Work**, **Networks**,
   **Hardware & PCs**, **Tech English**.

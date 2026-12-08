@@ -9,18 +9,16 @@ import { isDesktop, autoBackup, exportBackup, backupFolder, today, restoreExtra 
 import { esc, uid, speak, toast } from "./ui.js";
 import { viewLearn, viewPath, viewLesson, viewPreview, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
 import { loadContent, inboxCount, restoreApproved } from "./content.js";
+import { viewBrain, refreshBrainFile } from "./brain-view.js";
+import { SUBJECT_COLORS } from "./brain.js";
 
 export const SUBJECTS = [
   "Programming", "Hardware & Software", "Tools", "Networks", "AI",
   "Math", "English", "Economy", "Other",
 ];
 
-// One color per subject (used in tiles and tags).
-const COLORS = {
-  "Programming": "#3dfcb4", "Hardware & Software": "#f97316", "Tools": "#a78bfa", "Networks": "#38bdf8",
-  "AI": "#f472b6", "Math": "#facc15", "English": "#60a5fa", "Economy": "#4ade80", "Other": "#94a3b8",
-};
-const color = (s) => COLORS[s] || COLORS.Other;
+// One color per subject (used in tiles, tags and the Brain).
+const color = (s) => SUBJECT_COLORS[s] || SUBJECT_COLORS.Other;
 
 const app = document.getElementById("app");
 
@@ -99,6 +97,7 @@ const routes = {
   path: (id) => viewPath(app, hooks, id),
   lesson: (id) => viewLesson(app, hooks, id),
   preview: (file) => viewPreview(app, hooks, file),
+  brain: () => viewBrain(app),
   english: viewEnglish,
   notebook: viewNotebook,
   term: viewTerm,
@@ -114,7 +113,8 @@ async function router() {
   const navName = ["path", "preview"].includes(name) ? "learn" : name;
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === navName));
   document.onkeydown = null; // each view sets its own shortcuts
-  document.body.classList.remove("focus"); // the lesson player hides the sidebar
+  document.body.classList.remove("focus", "brain-mode"); // lesson player and Brain change the layout
+  if (window.__viewCleanup) { window.__viewCleanup(); window.__viewCleanup = null; } // e.g. stop the 3D engine
   document.getElementById("foot")?.remove(); // leftover lesson footer
   await view(...params);
   app.classList.remove("enter");
@@ -796,7 +796,7 @@ async function viewSettings() {
 
     <section class="card">
       <h2>Keyboard shortcuts</h2>
-      <p><kbd>H</kbd> today · <kbd>L</kbd> learn / next lesson · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
+      <p><kbd>H</kbd> today · <kbd>L</kbd> learn / next lesson · <kbd>B</kbd> brain · <kbd>E</kbd> English · <kbd>N</kbd> new term · <kbd>R</kbd> review · <kbd>/</kbd> search ·
         <kbd>Space</kbd> show answer · <kbd>Enter</kbd> check / accept suggested grade · <kbd>1</kbd>–<kbd>4</kbd> grade ·
         <kbd>Ctrl</kbd>+<kbd>Enter</kbd> save</p>
     </section>
@@ -860,6 +860,7 @@ document.addEventListener("keydown", (e) => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === "n") location.hash = "#/add";
+  else if (k === "b") location.hash = "#/brain";
   else if (k === "l") location.hash = document.querySelector("a.continue")?.getAttribute("href") || "#/learn";
   else if (k === "r") location.hash = "#/review";
   else if (k === "e") location.hash = "#/english";
@@ -877,4 +878,5 @@ if (!isDesktop() && "serviceWorker" in navigator && location.protocol.startsWith
 loadContent().finally(() => {
   router();
   autoBackup();
+  refreshBrainFile(); // brain.md: a summary of what you know, for Claude
 });

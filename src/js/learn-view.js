@@ -14,6 +14,7 @@ import { getAllTerms, saveTerm } from "./db.js";
 import { newCard } from "./srs.js";
 import { esc, md, mdLine, uid, toast } from "./ui.js";
 import { listInbox, approve, reject, answerProposal, packTitle } from "./content.js";
+import { refreshBrainFile } from "./brain-view.js";
 
 // ---------- small pieces ----------
 
@@ -530,7 +531,9 @@ function playLesson(app, h, path, lesson, opts) {
         if (js) return;
         clearTimeout(timer);
         timer = setTimeout(() => {
-          document.getElementById("frame").srcdoc =
+          const frame = document.getElementById("frame");
+          if (!frame) return; // you already left this step
+          frame.srcdoc =
             `<!doctype html><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:14px;color:#111}</style>${code.value}`;
         }, 200);
       };
@@ -580,6 +583,7 @@ function playLesson(app, h, path, lesson, opts) {
     const xp = finishLesson(prog, lesson.id, mistakes);
     saveProgress(prog);
     const added = await addTerms(path, lesson);
+    refreshBrainFile();
     const secs = Math.round((Date.now() - started) / 1000);
     const acc = questions ? Math.round(((questions - missed.size) / questions) * 100) : 100;
     const today = xpToday(prog);

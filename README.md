@@ -26,6 +26,12 @@ y sigues las lecciones en orden. Cada lección dura de 3 a 6 minutos:
 - Al terminar, las palabras clave de la lección pasan a tu cuaderno como tarjetas de repaso.
 - La etiqueta **CTP** marca los temas que también ves en el colegio.
 
+## Brain: lo que sabes, en 3D (tecla `B`)
+Un mapa 3D de todo lo que ya estudiaste, conectado como en Obsidian: caminos, unidades, lecciones
+terminadas y los términos de tu cuaderno. Los términos brillan más cuanto mejor los sabes.
+Arrastra para girar, usa la rueda para acercarte y haz clic en un tema para ver sus conexiones.
+La app también guarda un resumen en `contentrain.md` para que Claude sepa qué sabes sin leer todo.
+
 ### Material nuevo cada día (con tu aprobación)
 Todos los días a las 5:00 p. m. Claude prepara una lección nueva y tres propuestas (skill `studylab-lesson`,
 tarea programada "StudyLab: material diario"). Nada entra solo: en **Learn → New from Claude** puedes
@@ -44,6 +50,7 @@ Para revisar un archivo a mano: `node scripts/validate-pack.mjs <archivo.json>`.
 |---|---|
 | `H` | Today (inicio) |
 | `L` | Learn / siguiente lección |
+| `B` | Brain (cerebro 3D) |
 | `E` | English |
 | `N` | nuevo término |
 | `R` | repasar tarjetas |
@@ -77,6 +84,9 @@ Settings → elige:
 | `src/js/paths/` | el contenido de los caminos (una lección = una lista de pasos) |
 | `src/js/content.js` | bandeja de material nuevo: aprobar, rechazar, propuestas |
 | `scripts/validate-pack.mjs` | revisa una lección nueva antes de ponerla en la bandeja |
+| `src/js/brain.js` | arma el cerebro (nodos y conexiones) y el resumen brain.md |
+| `src/js/brain-view.js` | la pantalla Brain en 3D |
+| `src/vendor/` | librería 3d-force-graph 1.80.2 (MIT), incluida para funcionar sin internet |
 | `src/js/ui.js` | ayudantes compartidos (escapar texto, avisos, voz) |
 | `src/js/english.js` | modos de inglés: completar oraciones, revisar respuestas |
 | `src/js/db.js` | guarda los términos (IndexedDB) |
@@ -84,7 +94,7 @@ Settings → elige:
 | `src/js/ai.js` | habla con Ollama o Claude |
 | `src/js/backup.js` | respaldos automáticos y exportar |
 | `src-tauri/` | la "carcasa" de escritorio (Rust + Tauri) |
-| `tests/` | pruebas (`node tests/learn-test.mjs`, `node tests/english-test.mjs`) |
+| `tests/` | pruebas (`node tests/learn-test.mjs`, `node tests/brain-test.mjs`, `node tests/english-test.mjs`) |
 
 Probar sin compilar: `npm run web` y abre `http://localhost:5173`.
 Plan de mejoras: ver `PLAN.md`.
