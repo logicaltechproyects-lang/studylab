@@ -37,6 +37,13 @@ Oppia, freeCodeCamp, WordPecker y Anki. Diseño: `docs/superpowers/specs/2026-12
 - Claude prepara cada día una lección y 3 propuestas (skill `studylab-lesson`); se aprueban en la app.
 - **Brain**: grafo 3D de lo estudiado (tipo Obsidian) + `brain.md` para que Claude se ubique.
 
+### Mapa oficial de caminos (aprobado 2026-12-07)
+Une el plan original (materias del 2026-12-06) con los caminos nuevos. Los que no están listos se ven como "coming soon".
+1. Web for Business (listo) · 2. Programming · 3. Hardware & Software · 4. Networks · 5. Cybersecurity ·
+6. Developer Tools · 7. Math for IT · 8. AI for Work · 9. Automation · 10. Economy & Business · 11. Tech English.
+Orden sugerido: Hardware & Software y Networks, luego Cybersecurity, luego Automation y AI for Work; Tech English en paralelo.
+Los módulos del plan original (Python, binario/hexadecimal, terminal, exámenes) van como ejercicios dentro de los caminos.
+
 ### Siguiente: navegador con filtro de herramientas
 - Pestaña de navegación (motor de Edge/Chromium) que reúna y filtre top skills, plugins y herramientas.
 
