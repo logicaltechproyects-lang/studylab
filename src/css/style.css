@@ -795,6 +795,26 @@ nav a { padding: .62rem .75rem; }
 .welcome-list li { display: flex; gap: .7rem; align-items: flex-start; }
 .welcome-list .i { color: var(--accent); margin-top: .2rem; }
 
+/* ---------- v3.4: main route, levels, project, portfolio ---------- */
+.paths.route { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.pathcard.core { border-color: color-mix(in srgb, var(--c) 35%, var(--line)); }
+.route-step { font-family: var(--mono); font-size: .66rem; letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
+.levels { max-width: 760px; margin: -1.2rem auto 2rem; color: var(--muted); font-size: .88rem; }
+.levels summary { cursor: pointer; color: var(--sky); width: fit-content; }
+.levels ol { list-style: none; padding: 0; margin: .7rem 0 0; display: flex; flex-direction: column; gap: .45rem; }
+.levels li { display: flex; gap: .7rem; align-items: center; }
+.levels .lvl { min-width: 96px; text-align: center; }
+.proj-form { margin-top: .6rem; }
+.proj-form label { display: block; font-size: .8rem; color: var(--muted); margin: .5rem 0; }
+.proj-form input, .proj-form textarea { margin-top: .25rem; font-size: .88rem; }
+.ok-txt { color: var(--ok); display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.tests .hint { color: var(--warn); font-size: .76rem; }
+.portfolio { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; }
+.pf { border-top: 3px solid var(--c); margin: 0; }
+.pf h2 { margin: .3rem 0 .4rem; font-size: 1.1rem; }
+.pf h3 { margin-top: 1rem; }
+.pf p { margin: .2rem 0; }
+
 /* ---------- toast messages ---------- */
 .toast {
   position: fixed; bottom: 1.5rem; left: calc(50% + var(--side) / 2); transform: translateX(-50%);

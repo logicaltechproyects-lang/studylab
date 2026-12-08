@@ -8,11 +8,12 @@ import { PATHS, getPath } from "./paths/index.js";
 import {
   loadProgress, saveProgress, findLesson, lessonState, nextLesson, pathProgress, unitDone, masteryLevel,
   finishLesson, xpToday, totalXp, weekXp, checkTyped, checkFill, checkOrder, runChecks, runJsTests,
-  shuffle, isQuestion, GOALS,
+  shuffle, isQuestion, GOALS, LEVELS, LEVEL_RULES, CORE_ROUTE, testHint, allLessons,
 } from "./learn.js";
 import { getAllTerms, saveTerm } from "./db.js";
 import { newCard } from "./srs.js";
 import { esc, md, mdLine, uid, toast } from "./ui.js";
+import { icon } from "./icons.js";
 import { listInbox, approve, reject, answerProposal, packTitle } from "./content.js";
 import { refreshBrainFile } from "./brain-view.js";
 
@@ -80,7 +81,7 @@ export function viewLearn(app, h) {
   const week = weekXp(p);
   const top = Math.max(p.goal, ...week.map((d) => d.xp));
 
-  const cards = PATHS.map((path) => {
+  const card = (path, step) => {
     if (path.soon) {
       return `<div class="pathcard soon" style="--c:${path.color}">
         <span class="path-ico">${esc(path.icon)}</span>
@@ -90,14 +91,17 @@ export function viewLearn(app, h) {
     }
     const pr = pathProgress(path, p);
     const m = masteryLevel(path, p);
-    return `<a class="pathcard" href="#/path/${path.id}" style="--c:${path.color}">
+    return `<a class="pathcard ${step ? "core" : ""}" href="#/path/${path.id}" style="--c:${path.color}">
+      ${step ? `<span class="route-step">Step ${step}</span>` : ""}
       <span class="pathcard-top"><span class="path-ico">${esc(path.icon)}</span><span class="lvl lvl-${m.level}">${m.name}</span></span>
       <div><b>${esc(path.title)}</b> <span class="muted small">${esc(path.es)}</span></div>
       <p class="muted small">${esc(path.goal)}</p>
       <span class="bar"><span style="width:${pr.pct}%"></span></span>
       <span class="muted small mono">${pr.done}/${pr.total} lessons · ${path.units.length} units</span>
     </a>`;
-  }).join("");
+  };
+  const core = CORE_ROUTE.map((id) => PATHS.find((x) => x.id === id)).filter(Boolean);
+  const electives = PATHS.filter((x) => !CORE_ROUTE.includes(x.id));
 
   app.innerHTML = `
     <section class="learn-hero">
@@ -129,8 +133,10 @@ export function viewLearn(app, h) {
     </section>
 
     <div id="inbox"></div>
-    <h2 class="section-title">Paths <span class="muted small">${PATHS.length} paths · each one ends with a real project</span></h2>
-    <div class="paths">${cards}</div>
+    <h2 class="section-title">Main route <span class="muted small">the fastest way to a job-ready portfolio</span></h2>
+    <div class="paths route">${core.map((x, k) => card(x, k + 1)).join("")}</div>
+    <h2 class="section-title">Electives <span class="muted small">for school (CTP) and extra skills — take them in any order</span></h2>
+    <div class="paths">${electives.map((x) => card(x)).join("")}</div>
   `;
 
   renderInbox(app, h);
@@ -218,10 +224,37 @@ export function viewPath(app, h, id) {
           <ul>${path.skills.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
         </div>
         ${path.project ? `<div class="project"><h3>Final project</h3><p>${esc(path.project)}</p>
-          <p class="muted small">Build it when you finish the path. It's proof of what you can do — keep it for your portfolio.</p></div>` : ""}
-      </section>` : ""}
+          ${p.projects?.[path.id]
+            ? `<p class="small ok-txt">${icon("check", 14)} Completed on ${new Date(p.projects[path.id].at).toLocaleDateString()} — <a href="#/portfolio">see it in your portfolio</a></p>`
+            : `<button class="btn small-btn" id="projDone">I finished the project</button>`}
+          <form class="proj-form" id="projForm" hidden autocomplete="off">
+            <label>Link or file (optional)<input name="link" placeholder="https://… or C:\\Proyectos\\…"></label>
+            <label>What did you build? *<textarea name="built" rows="2" required></textarea></label>
+            <label>Hardest error you solved<textarea name="problem" rows="2"></textarea></label>
+            <label>What would you do differently?<textarea name="next" rows="2"></textarea></label>
+            <div class="row"><button class="btn primary small-btn" type="submit">Save to portfolio</button>
+              <button class="btn ghost small-btn" type="button" id="projCancel">Cancel</button></div>
+          </form></div>` : ""}
+      </section>
+      <details class="levels" style="--c:${path.color}"><summary>How levels work</summary>
+        <ol>${LEVELS.map((name, k) => `<li><span class="lvl lvl-${k}">${name}</span> ${esc(LEVEL_RULES[k])}</li>`).join("")}</ol>
+      </details>` : ""}
     ${units}
   `;
+
+  // Final project → portfolio (reflection questions help you learn from what you built).
+  const form = document.getElementById("projForm");
+  document.getElementById("projDone")?.addEventListener("click", () => { form.hidden = false; form.elements.built.focus(); });
+  document.getElementById("projCancel")?.addEventListener("click", () => { form.hidden = true; });
+  form?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = loadProgress();
+    const f = (n) => form.elements[n].value.trim();
+    q.projects = { ...q.projects, [path.id]: { at: Date.now(), title: path.project, link: f("link"), built: f("built"), problem: f("problem"), next: f("next") } };
+    saveProgress(q);
+    toast("Saved to your portfolio.");
+    viewPath(app, h, id);
+  });
 
   app.querySelectorAll(".node[data-state=locked]").forEach((a) => (a.onclick = (e) => {
     e.preventDefault();
@@ -534,7 +567,8 @@ function playLesson(app, h, path, lesson, opts) {
           const r = results?.[k];
           const st = !r ? "" : r.ok ? "ok" : "bad";
           return `<li class="${st}"><code>${esc(t.call)}</code><span>→ expected <code>${esc(JSON.stringify(t.expect))}</code></span>
-            ${r && !r.ok ? `<span class="got">${r.error ? `error: ${esc(r.error)}` : `got <code>${esc(JSON.stringify(r.got))}</code>`}</span>` : ""}</li>`;
+            ${r && !r.ok ? `<span class="got">${r.error ? `error: ${esc(r.error)}` : `got <code>${esc(JSON.stringify(r.got) ?? "undefined")}</code>`}</span>
+              <span class="hint">${esc(testHint(r))}</span>` : ""}</li>`;
         }).join("");
       };
       let timer = 0;
@@ -763,3 +797,45 @@ async function addTerms(path, lesson) {
   return added;
 }
 
+
+// ---------- #/portfolio — the projects you finished ----------
+export function viewPortfolio(app) {
+  const p = loadProgress();
+  const items = PATHS.filter((x) => p.projects?.[x.id]).map((x) => ({ path: x, ...p.projects[x.id] }));
+  const asText = (it) => [
+    `## ${it.path.title} — final project`, it.title, "",
+    `- Date: ${new Date(it.at).toLocaleDateString("en-CA")}`, it.link ? `- Link: ${it.link}` : "",
+    `- What I built: ${it.built}`, it.problem ? `- Hardest error I solved: ${it.problem}` : "",
+    it.next ? `- Next time I would: ${it.next}` : "", `- Skills: ${(it.path.skills || []).join("; ")}`, "",
+  ].filter((l) => l !== "").join("\n");
+
+  app.innerHTML = `
+    <p class="eyebrow">Portfolio</p>
+    <h1>What you can show</h1>
+    <p class="muted">Every path ends with a real project. When you finish one, it appears here with what you learned — ready to show a client or a teacher.</p>
+    ${items.length ? `
+      <div class="row"><button class="btn" id="copyAll">${icon("layers", 16)} Copy all as text</button></div>
+      <div class="portfolio">${items.map((it, k) => `
+        <article class="card pf" style="--c:${it.path.color}">
+          <span class="eyebrow" style="color:${it.path.color}">${esc(it.path.title)} · ${new Date(it.at).toLocaleDateString()}</span>
+          <h2>${esc(it.title)}</h2>
+          ${it.link ? `<p class="small mono">${esc(it.link)}</p>` : ""}
+          <h3>What I built</h3><p>${esc(it.built)}</p>
+          ${it.problem ? `<h3>Hardest error I solved</h3><p>${esc(it.problem)}</p>` : ""}
+          ${it.next ? `<h3>Next time I would</h3><p>${esc(it.next)}</p>` : ""}
+          <h3>Skills shown</h3><div class="tags">${(it.path.skills || []).map((s) => `<span class="tag">${esc(s)}</span>`).join("")}</div>
+          <div class="row"><button class="btn small-btn" data-copy="${k}">Copy as text</button></div>
+        </article>`).join("")}</div>` : `
+      <section class="card empty">
+        <h2>No projects yet</h2>
+        <p class="muted">Open a path, finish its lessons and build its final project. Then press "I finished the project".</p>
+        <div class="row"><a class="btn primary" href="#/learn">Go to Learn</a></div>
+      </section>`}`;
+
+  const copy = async (text) => {
+    try { await navigator.clipboard.writeText(text); toast("Copied. Paste it in a document or a message."); }
+    catch { toast("Could not copy.", "err"); }
+  };
+  document.getElementById("copyAll")?.addEventListener("click", () => copy(items.map(asText).join("\n")));
+  app.querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => copy(asText(items[+b.dataset.copy]))));
+}

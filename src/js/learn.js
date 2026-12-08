@@ -20,9 +20,9 @@ const day = (d = new Date()) => d.toLocaleDateString("en-CA"); // YYYY-MM-DD
 export function loadProgress(store = globalThis.localStorage) {
   try {
     const p = JSON.parse(store.getItem(LEARN_KEY) || "{}");
-    return { done: p.done || {}, xp: p.xp || {}, goal: GOALS.includes(p.goal) ? p.goal : 20 };
+    return { done: p.done || {}, xp: p.xp || {}, goal: GOALS.includes(p.goal) ? p.goal : 20, projects: p.projects || {} };
   } catch {
-    return { done: {}, xp: {}, goal: 20 };
+    return { done: {}, xp: {}, goal: 20, projects: {} };
   }
 }
 
@@ -126,6 +126,22 @@ export const checkOrder = (picked, items) => picked.length === items.length && p
 // "build" steps (HTML/CSS): every regex must match. Returns the messages of the checks that failed.
 export function runChecks(code, checks) {
   return checks.filter((c) => !new RegExp(c.re, "i").test(code)).map((c) => c.msg);
+}
+
+// A hint for a failed JS test, so feedback says WHY, not only pass/fail.
+export function testHint(r) {
+  if (r.ok) return "";
+  if (r.error) {
+    if (/is not defined/.test(r.error)) return "A name is not defined: check spelling, and that the function keeps its original name.";
+    if (/Unexpected token|SyntaxError|missing/i.test(r.error)) return "Syntax error: look for a missing ), }, quote or comma.";
+    if (/is not a function/.test(r.error)) return "You are calling something that is not a function — check the name.";
+    return "Your code stopped with an error. Read the message above.";
+  }
+  if (r.got === undefined) return "Your function returns nothing (undefined). Did you forget return?";
+  if (typeof r.got !== typeof r.expect) return `It returned a ${typeof r.got}, but a ${typeof r.expect} was expected.`;
+  if (typeof r.expect === "number") return r.got > r.expect ? "The result is too big — check the operation." : "The result is too small — check the operation or the loop.";
+  if (typeof r.expect === "string") return "Compare letter by letter: spaces, capitals and symbols must match exactly.";
+  return "The result is different from what was expected.";
 }
 
 // "build" steps in JS mode: run the student's code and call each test.
@@ -257,6 +273,16 @@ export function mergePack(paths, pack) {
 // ---------- mastery level of a path (inspired by Khan Academy) ----------
 // Based on real competence: lessons finished AND how well you did them (fewest mistakes).
 export const LEVELS = ["Not started", "Beginner", "Familiar", "Proficient", "Mastered"];
+// What each level means — observable, so the level is a real signal of competence.
+export const LEVEL_RULES = [
+  "You haven't started this path yet.",
+  "You finished at least one lesson.",
+  "You finished a third of the lessons.",
+  "You finished two thirds of the lessons.",
+  "You finished every lesson with few mistakes AND built the final project.",
+];
+// The main route: the order that builds a job-ready portfolio fastest. The other paths are electives.
+export const CORE_ROUTE = ["web", "prog", "tools", "ai"];
 export function masteryLevel(path, progress) {
   const list = allLessons(path);
   if (!list.length) return { level: 0, name: LEVELS[0], pct: 0 };
@@ -267,6 +293,6 @@ export function masteryLevel(path, progress) {
   if (done.length) level = 1;
   if (pct >= 34) level = 2;
   if (pct >= 67) level = 3;
-  if (pct === 100 && clean / list.length >= 0.8) level = 4;
+  if (pct === 100 && clean / list.length >= 0.8 && progress.projects?.[path.id]) level = 4;
   return { level, name: LEVELS[level], pct };
 }

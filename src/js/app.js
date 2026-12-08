@@ -10,7 +10,7 @@ import { esc, uid, speak, toast, navHtml, subnavHtml, SECTION_OF } from "./ui.js
 import { icon } from "./icons.js";
 import { PATHS } from "./paths/index.js";
 import { loadProgress, nextLesson, masteryLevel, xpToday, allLessons } from "./learn.js";
-import { viewLearn, viewPath, viewLesson, viewPreview, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
+import { viewLearn, viewPath, viewLesson, viewPreview, viewPortfolio, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
 import { loadContent, inboxCount, restoreApproved } from "./content.js";
 import { viewBrain, refreshBrainFile } from "./brain-view.js";
 import { SUBJECT_COLORS } from "./brain.js";
@@ -108,6 +108,7 @@ const routes = {
   lesson: (id) => viewLesson(app, hooks, id),
   preview: (file) => viewPreview(app, hooks, file),
   brain: () => viewBrain(app),
+  portfolio: () => viewPortfolio(app),
   english: viewEnglish,
   notebook: viewNotebook,
   term: viewTerm,
@@ -170,9 +171,11 @@ async function viewHome() {
       due.length ? `${due.length} ${due.length === 1 ? "card is" : "cards are"} ready — about ${Math.max(1, Math.round(due.length / 6))} min`
         : reviewedNow ? `${reviewedNow} reviewed today` : "Nothing due right now",
       "#/review", "Review"),
-    step(3, !inbox, "Check new material",
-      inbox ? `${inbox} ${inbox === 1 ? "item waits" : "items wait"} for your OK in Learn` : "Nothing waiting",
-      "#/learn", "Open inbox"),
+    inbox
+      ? step(3, false, "Check new material", `${inbox} ${inbox === 1 ? "item waits" : "items wait"} for your OK in Learn`, "#/learn", "Open inbox")
+      : step(3, !!(next && prog.projects?.[next.p.id]), "Apply it",
+        next ? `Work 15 min on your project: ${esc(next.p.project || "")}` : "Review your portfolio",
+        next ? `#/path/${next.p.id}` : "#/portfolio", "Open project"),
   ].join("");
 
   // Skills: your level in each path you started (competence, not just XP).

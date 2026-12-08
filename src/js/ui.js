@@ -55,7 +55,7 @@ export const NAV = [
 export const SECTION_OF = {
   home: "home", learn: "learn", path: "learn", lesson: "learn", preview: "learn",
   review: "practice", english: "practice",
-  notebook: "knowledge", brain: "knowledge", add: "knowledge", edit: "knowledge", term: "knowledge",
+  notebook: "knowledge", brain: "knowledge", add: "knowledge", edit: "knowledge", term: "knowledge", portfolio: "knowledge",
   settings: "settings",
 };
 
@@ -67,6 +67,7 @@ const TABS = {
   knowledge: [
     { id: "notebook", label: "Notebook", href: "#/notebook", icon: "notebook-text" },
     { id: "brain", label: "Brain", href: "#/brain", icon: "brain-circuit" },
+    { id: "portfolio", label: "Portfolio", href: "#/portfolio", icon: "briefcase" },
     { id: "add", label: "New term", href: "#/add", icon: "plus" },
   ],
 };
