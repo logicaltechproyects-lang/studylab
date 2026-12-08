@@ -24,22 +24,18 @@ const DEV_KEY = "studylab.devContent";
 // ---------- a tiny file system: real files on desktop, localStorage in the browser ----------
 
 function tauriFs() {
-  const T = window.__TAURI__;
-  const opts = { baseDir: (T.fs.BaseDirectory || T.path.BaseDirectory).AppData };
+  // Commands written in Rust (src-tauri/src/lib.rs) that only touch the app's data folder.
+  const call = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+  const rel = (path) => `${ROOT}/${path}`;
   return {
     async list(dir) {
-      try {
-        return (await T.fs.readDir(`${ROOT}/${dir}`, opts)).map((e) => e.name).filter((n) => n.endsWith(".json")).sort();
-      } catch { return []; } // the folder doesn't exist yet
+      try { return (await call("data_list", { dir: rel(dir) })).filter((n) => n.endsWith(".json")); }
+      catch { return []; }
     },
-    read: (path) => T.fs.readTextFile(`${ROOT}/${path}`, opts),
-    async write(path, text) {
-      const dir = `${ROOT}/${path}`.split("/").slice(0, -1).join("/");
-      await T.fs.mkdir(dir, { ...opts, recursive: true });
-      await T.fs.writeTextFile(`${ROOT}/${path}`, text, opts);
-    },
-    remove: (path) => T.fs.remove(`${ROOT}/${path}`, opts),
-    async exists(path) { try { return await T.fs.exists(`${ROOT}/${path}`, opts); } catch { return false; } },
+    read: (path) => call("data_read", { path: rel(path) }),
+    write: (path, text) => call("data_write", { path: rel(path), text }),
+    remove: (path) => call("data_remove", { path: rel(path) }),
+    async exists(path) { try { return await call("data_exists", { path: rel(path) }); } catch { return false; } },
   };
 }
 

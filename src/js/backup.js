@@ -35,25 +35,18 @@ export function restoreExtra(data) {
   }
 }
 
-function baseDir() {
-  const T = window.__TAURI__;
-  return (T.fs.BaseDirectory || T.path.BaseDirectory).AppData;
-}
-
 // Runs once when the app opens. Overwrites today's file, deletes the oldest ones.
 export async function autoBackup() {
   if (!isDesktop()) return;
-  const { fs } = window.__TAURI__;
-  const opts = { baseDir: baseDir() };
+  const call = (cmd, args) => window.__TAURI__.core.invoke(cmd, args); // Rust commands in src-tauri/src/lib.rs
   try {
     const terms = await getAllTerms();
     if (!terms.length) return; // nothing to save yet
-    await fs.mkdir(DIR, { ...opts, recursive: true });
-    await fs.writeTextFile(`${DIR}/studylab-${today()}.json`, await backupJson(), opts);
-    const files = (await fs.readDir(DIR, opts))
-      .map((e) => e.name).filter((n) => /^studylab-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
+    await call("data_write", { path: `${DIR}/studylab-${today()}.json`, text: await backupJson() });
+    const files = (await call("data_list", { dir: DIR }))
+      .filter((n) => /^studylab-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
     for (const old of files.slice(0, Math.max(0, files.length - KEEP))) {
-      await fs.remove(`${DIR}/${old}`, opts);
+      await call("data_remove", { path: `${DIR}/${old}` });
     }
   } catch (err) {
     console.warn("Auto backup failed:", err);
