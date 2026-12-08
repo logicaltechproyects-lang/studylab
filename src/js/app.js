@@ -9,7 +9,7 @@ import { isDesktop, autoBackup, exportBackup, backupFolder, today, restoreExtra 
 import { esc, uid, speak, toast, navHtml, subnavHtml, SECTION_OF } from "./ui.js";
 import { icon } from "./icons.js";
 import { PATHS } from "./paths/index.js";
-import { loadProgress, nextLesson, masteryLevel, xpToday, allLessons } from "./learn.js";
+import { loadProgress, saveProgress, nextLesson, masteryLevel, xpToday, allLessons } from "./learn.js";
 import { viewLearn, viewPath, viewLesson, viewPreview, viewPortfolio, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
 import { loadContent, inboxCount, restoreApproved } from "./content.js";
 import { viewBrain, refreshBrainFile } from "./brain-view.js";
@@ -191,6 +191,20 @@ async function viewHome() {
 
   const welcome = !localStorage.getItem("studylab.welcomed");
 
+  // Activity calendar: the last 12 weeks (a day counts if you did a lesson or reviewed cards).
+  const log = readLog();
+  const days = [];
+  const start = new Date();
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 7 * 11); // Monday, 11 weeks ago
+  for (let i = 0; i < 84; i++) {
+    const d = new Date(start);
+    d.setDate(start.getDate() + i);
+    const key = d.toLocaleDateString("en-CA");
+    const score = (prog.xp[key] || 0) / 10 + (log[key] || 0) / 10;
+    days.push({ key, future: d > new Date(), lvl: score === 0 ? 0 : score < 1.5 ? 1 : score < 3 ? 2 : 3 });
+  }
+  const thisWeek = days.slice(-7).filter((x) => x.lvl > 0).length;
+
   app.innerHTML = `
     <section class="hero home-hero">
       <p class="eyebrow">${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</p>
@@ -198,24 +212,19 @@ async function viewHome() {
       <p class="muted lead">${studiedToday && !due.length ? "Today's plan is done. Good work." : "Here is your plan for today. Three steps, about 15 minutes."}</p>
     </section>
 
-    ${welcome ? `
-      <section class="card welcome">
-        <div>
-          <h2>Welcome to StudyLab</h2>
-          <p class="muted">Everything is organized in four places:</p>
-          <ul class="welcome-list">
-            <li>${icon("graduation-cap")}<span><b>Learn</b> — short lessons in order, in 11 paths. Each path ends with a real project.</span></li>
-            <li>${icon("rotate-ccw")}<span><b>Practice</b> — your flashcards come back right before you forget them.</span></li>
-            <li>${icon("brain-circuit")}<span><b>Knowledge</b> — every word you learned, and your Brain: a 3D map of it all.</span></li>
-            <li>${icon("house")}<span><b>Today</b> — this page: what to do now.</span></li>
-          </ul>
-        </div>
-        <button class="btn primary" id="gotit">Got it</button>
-      </section>` : ""}
+    ${welcome ? onboardingHtml() : ""}
+
 
     <section class="plan card">
       <div class="plan-head"><h2>Today's plan</h2><span class="muted small mono">${xp}/${prog.goal} XP today</span></div>
       ${plan}
+    </section>
+
+    <section class="card habit">
+      <div class="habit-head"><h2>Your habit</h2>
+        <span class="muted small">${thisWeek}/5 active days this week · missed days don't erase your progress</span></div>
+      <div class="heat" aria-label="Activity in the last 12 weeks">${days.map((x) =>
+        `<i class="h${x.lvl} ${x.future ? "fut" : ""}" title="${x.key}"></i>`).join("")}</div>
     </section>
 
     <h2 class="section-title">${started.length ? "Your skills" : "Start with one of these"} <a href="#/learn">All paths →</a></h2>
@@ -225,10 +234,57 @@ async function viewHome() {
       <h2 class="section-title">Recently learned <a href="#/notebook">Notebook →</a></h2>
       <ul class="term-list">${recent.map(termRow).join("")}</ul>` : ""}
   `;
-  document.getElementById("gotit")?.addEventListener("click", () => {
+  bindOnboarding();
+}
+
+// ---------- first-run diagnosis: 3 questions → where to start ----------
+function onboardingHtml() {
+  const q = (name, title, opts) => `
+    <fieldset class="ob-q"><legend>${title}</legend>
+      ${opts.map(([v, label], k) => `<label class="ob-opt"><input type="radio" name="${name}" value="${v}" ${k === 0 ? "checked" : ""}><span>${label}</span></label>`).join("")}
+    </fieldset>`;
+  return `
+    <section class="card onboarding">
+      <p class="eyebrow">Welcome to StudyLab · 1 minute</p>
+      <h2>Let's find your first step</h2>
+      <p class="muted">Three questions. You can change everything later.</p>
+      <form id="ob">
+        ${q("goal", "What do you want most right now?", [["work", "Sell tech services (websites, automation)"], ["school", "Do well in the CTP"], ["both", "Both"]])}
+        ${q("level", "What do you already know?", [["none", "I'm starting from zero"], ["html", "Some HTML or CSS"], ["code", "I already program a little"]])}
+        ${q("time", "How much time per day?", [["10", "10 minutes"], ["20", "20 minutes"], ["30", "30 minutes or more"]])}
+        <div class="row"><button class="btn primary" type="submit">Show my plan</button>
+          <button class="btn ghost" type="button" id="obSkip">Skip</button></div>
+      </form>
+      <div class="ob-legend muted small">
+        ${icon("graduation-cap", 15)} Learn: lessons in order · ${icon("rotate-ccw", 15)} Practice: your flashcards ·
+        ${icon("brain-circuit", 15)} Knowledge: notebook, Brain and portfolio
+      </div>
+    </section>`;
+}
+
+function bindOnboarding() {
+  const form = document.getElementById("ob");
+  if (!form) return;
+  document.getElementById("obSkip").onclick = () => { localStorage.setItem("studylab.welcomed", "1"); viewHome(); };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const v = (n) => form.elements[n].value;
+    const first = v("goal") === "school" ? (v("level") === "code" ? "net" : "hw") : v("level") === "code" ? "prog" : "web";
+    const p = loadProgress();
+    p.goal = { 10: 10, 20: 20, 30: 30 }[v("time")] || 20;
+    saveProgress(p);
+    localStorage.setItem("studylab.profile", JSON.stringify({ goal: v("goal"), level: v("level"), time: v("time"), first }));
     localStorage.setItem("studylab.welcomed", "1");
-    document.querySelector(".welcome").remove();
-  });
+    const path = PATHS.find((x) => x.id === first);
+    form.closest(".onboarding").innerHTML = `
+      <p class="eyebrow">Your plan</p>
+      <h2>Start with ${esc(path.title)}</h2>
+      <p class="muted">${esc(path.goal)} Daily goal: ${p.goal} XP (about ${p.goal / 10} ${p.goal === 10 ? "lesson" : "lessons"} a day).</p>
+      ${v("level") === "html" && first === "web" ? `<p class="muted small">You already know some HTML, so the first unit is open as review — start at Unit 2 when you are ready.</p>` : ""}
+      <div class="row"><a class="btn primary" href="#/lesson/${allLessons(path)[0].id}">Start: ${esc(allLessons(path)[0].title)}</a>
+        <a class="btn" href="#/path/${path.id}">See the whole path</a></div>`;
+    updateSidebar();
+  };
 }
 
 function termRow(t) {

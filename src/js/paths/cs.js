@@ -6,6 +6,7 @@ export const PROG_PATH = {
   goal: "Think like a programmer: logic, variables, decisions and small programs that solve real problems.",
   skills: ["Write an algorithm in steps and in pseudocode (PSeInt)", "Use variables and data types", "Make decisions with if / else", "Write small functions and test them"],
   project: "A grade calculator that tells a student if they pass, written as a JavaScript function with tests.",
+  sell: "Small custom tools for businesses: calculators, price lists and simple scripts.",
   units: [{
     id: "prog-u1", title: "Think like a programmer", es: "Pensar como programador",
     lessons: [
@@ -66,6 +67,7 @@ export const HW_PATH = {
   goal: "How a computer works inside: parts, storage, booting, operating systems and maintenance.",
   skills: ["Name the main parts of a PC and what they do", "Understand bits, bytes and storage sizes", "Explain how a computer boots", "Recommend upgrades to a client"],
   project: "A one-page quote for a client: diagnose a slow PC and recommend an upgrade (RAM or SSD) with prices.",
+  sell: "PC diagnosis, upgrades (SSD, RAM) and maintenance for families and small offices.",
   units: [{
     id: "hw-u1", title: "Inside a computer", es: "Dentro de una computadora",
     lessons: [
@@ -124,6 +126,7 @@ export const NET_PATH = {
   goal: "How networks, IP addresses, routers, Wi-Fi and the internet really work.",
   skills: ["Tell the difference between LAN and WAN, router and switch", "Read an IP address and find yours with ipconfig", "Choose between Wi-Fi bands and cables", "Troubleshoot 'no internet' step by step"],
   project: "A small network plan for a shop: devices, router, Wi-Fi names and a troubleshooting checklist.",
+  sell: "Home and small-office network setup: router, Wi-Fi coverage and troubleshooting.",
   units: [{
     id: "net-u1", title: "Network basics", es: "Bases de redes",
     lessons: [
@@ -182,6 +185,7 @@ export const SEC_PATH = {
   goal: "Protect people, businesses and websites: passwords, phishing, malware, encryption and backups.",
   skills: ["Create strong passwords and use two-factor authentication", "Recognize phishing messages and fake links", "Explain malware and ransomware", "Set up a 3-2-1 backup plan"],
   project: "A one-page security checklist for a small business client (passwords, 2FA, updates, backups).",
+  sell: "Security check-ups for small businesses: passwords, 2FA, backups and staff tips.",
   units: [{
     id: "sec-u1", title: "Protect yourself first", es: "Protégete primero",
     lessons: [

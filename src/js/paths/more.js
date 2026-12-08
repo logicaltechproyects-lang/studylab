@@ -6,6 +6,7 @@ export const TOOLS_PATH = {
   goal: "Work like a professional: terminal (CMD and Linux), folders and paths, VS Code and Git.",
   skills: ["Move around folders with the terminal", "Use the same commands on Windows and Linux", "Understand absolute and relative paths", "Work faster in VS Code with shortcuts"],
   project: "Create a project folder only with the terminal, open it in VS Code and save it with Git.",
+  sell: "Faster delivery of every project: clean folders, Git history and a professional workflow.",
   units: [{
     id: "tools-u1", title: "Terminal basics", es: "Bases de la terminal",
     lessons: [
@@ -61,6 +62,7 @@ export const MATH_PATH = {
   goal: "Logic, Boolean algebra, binary and hexadecimal, functions and statistics.",
   skills: ["Convert between decimal and binary", "Read hexadecimal numbers and colors", "Use AND, OR and NOT", "Write logical conditions in code"],
   project: "A small converter function that turns decimal numbers into binary, with tests.",
+  sell: "The base for programming, networks and data — it makes every other service more reliable.",
   units: [{
     id: "math-u1", title: "Numbers and logic", es: "Números y lógica",
     lessons: [
@@ -115,6 +117,7 @@ export const AI_PATH = {
   goal: "Understand how AI works and use it well — and safely — to build things for clients.",
   skills: ["Explain what an AI model is and how it learns", "Write clear prompts with context and format", "Check AI answers and avoid hallucinations", "Protect private data when using AI"],
   project: "A prompt template that writes product descriptions for a client's catalog, tested on 5 products.",
+  sell: "AI-written product descriptions, menus and replies for a client's catalog and social media.",
   units: [{
     id: "ai-u1", title: "How AI works", es: "Cómo funciona la IA",
     lessons: [
@@ -167,6 +170,7 @@ export const AUTO_PATH = {
   goal: "Save hours for a business: spreadsheets, forms, triggers and simple workflows.",
   skills: ["Spot tasks worth automating", "Use spreadsheet formulas (SUM, IF)", "Connect a form to a spreadsheet", "Design a trigger → action workflow"],
   project: "An order form for a small business that saves answers in a spreadsheet and calculates totals automatically.",
+  sell: "Order forms and spreadsheets that save a business hours every week.",
   units: [{
     id: "auto-u1", title: "Automation basics", es: "Bases de automatización",
     lessons: [
@@ -220,6 +224,7 @@ export const ECON_PATH = {
   goal: "Personal finance in colones, interest, inflation, prices and starting a business.",
   skills: ["Make a simple monthly budget", "Calculate simple interest", "Understand inflation", "Set a fair price for a service"],
   project: "A price sheet for one of your services (for example a catalog website) with costs, hours and margin.",
+  sell: "Clear quotes and prices for your own services, and basic finance help for small shops.",
   units: [{
     id: "econ-u1", title: "Money basics", es: "Bases del dinero",
     lessons: [
@@ -273,6 +278,7 @@ export const ENG_PATH = {
   goal: "Read docs and error messages, write to clients and talk about tech in English.",
   skills: ["Understand common error messages", "Write a short professional message", "Use tech phrasal verbs correctly", "Read documentation without translating every word"],
   project: "A short English message to a client presenting a demo, checked by the AI in the Use it section.",
+  sell: "Work with international clients and read any documentation without a translator.",
   units: [{
     id: "eng-u1", title: "English for tech work", es: "Inglés para el trabajo técnico",
     lessons: [

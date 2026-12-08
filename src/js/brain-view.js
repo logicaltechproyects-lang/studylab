@@ -49,7 +49,8 @@ export async function viewBrain(app) {
           <p class="muted small mono">${count("lesson")} lessons · ${count("term")} terms · ${graph.links.length} connections</p>
         </div>
         <div class="brain-tools">
-          <input id="bq" type="search" placeholder="Find a topic…" autocomplete="off">
+          <div class="row tight"><input id="bq" type="search" placeholder="Find a topic…" autocomplete="off">
+            <button class="btn small-btn" id="dim" title="Switch between 3D and a flat 2D map">2D</button></div>
           <div class="brain-filters">
             <button class="tag active" data-f="">All</button>
             ${subjects.map((s) => `<button class="tag" data-f="${esc(s)}"><span class="dot" style="background:${SUBJECT_COLORS[s] || SUBJECT_COLORS.Other}"></span>${esc(s)}</button>`).join("")}
@@ -171,6 +172,16 @@ export async function viewBrain(app) {
     document.getElementById("pclose").onclick = () => select(null);
     panel.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => select(graph.nodes.find((x) => x.id === b.dataset.go))));
   }
+
+  // 2D / 3D switch (the flat map is easier to read; 3D shows more at once).
+  let dims = 3;
+  document.getElementById("dim").onclick = (e) => {
+    dims = dims === 3 ? 2 : 3;
+    e.currentTarget.textContent = dims === 3 ? "2D" : "3D";
+    spin = dims === 3 && spin;
+    Graph.numDimensions(dims);
+    setTimeout(() => Graph.zoomToFit(800, 70), 1200);
+  };
 
   // Search and filters.
   const q = document.getElementById("bq");

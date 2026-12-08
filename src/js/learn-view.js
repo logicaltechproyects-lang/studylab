@@ -224,6 +224,7 @@ export function viewPath(app, h, id) {
           <ul>${path.skills.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>
         </div>
         ${path.project ? `<div class="project"><h3>Final project</h3><p>${esc(path.project)}</p>
+          ${path.sell ? `<p class="small sell"><b>Sell it as:</b> ${esc(path.sell)}</p>` : ""}
           ${p.projects?.[path.id]
             ? `<p class="small ok-txt">${icon("check", 14)} Completed on ${new Date(p.projects[path.id].at).toLocaleDateString()} — <a href="#/portfolio">see it in your portfolio</a></p>`
             : `<button class="btn small-btn" id="projDone">I finished the project</button>`}
