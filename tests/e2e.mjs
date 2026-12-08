@@ -11,7 +11,7 @@ import { chromium } from "playwright-core";
 import { PATHS } from "../src/js/paths/index.js";
 
 const ROOT = fileURLToPath(new URL("../src/", import.meta.url));
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json", ".wasm": "application/wasm", ".zip": "application/zip" };
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)).replace(/^[\\/]+/, "") || "index.html";
   try {
@@ -126,7 +126,7 @@ ok(await page.locator(".plan-step").nth(1).evaluate((e) => e.classList.contains(
 ok((await page.locator(".heat i.h1, .heat i.h2, .heat i.h3").count()) >= 1, "habit calendar shows today");
 await go("#/review");
 await page.waitForSelector(".subnav");
-ok((await page.locator(".subnav a").count()) === 2, "Practice has 2 tabs");
+ok((await page.locator(".subnav a").count()) === 3, "Practice has 3 tabs (Review, English, Weekly check)");
 await page.waitForSelector(".flash");
 await page.keyboard.press("Space");
 await page.waitForSelector(".grade", { timeout: 2000 }).catch(() => {});
@@ -202,6 +202,35 @@ for (let i = 0; i < 10; i++) {
 }
 await page.waitForSelector(".results");
 ok((await main()).includes("of 10 correct"), "math practice ends with a score");
+
+// ---------- 5e. Python Lab (real Python with Pyodide) ----------
+await go("#/lab");
+await page.waitForSelector(".mgrid .mtopic");
+ok((await page.locator(".mgrid .mtopic").count()) >= 16, "Python Lab lists 16 challenges");
+await go("#/lab/area");
+await page.waitForSelector("#code");
+await page.click("#check");
+await page.waitForSelector("#verdict .feedback", { timeout: 90000 });
+ok(await page.locator("#verdict .feedback.bad").count() === 1, "Lab: the starter code fails its test");
+await page.fill("#code", "width = 7\nheight = 3\narea = width * height\nprint(area)");
+await page.click("#check");
+await page.waitForSelector("#verdict .feedback.good", { timeout: 30000 });
+ok((await page.locator("#out").innerText()).trim() === "21", "Lab: real Python ran and printed 21");
+await page.fill("#code", "print(totl)");
+await page.click("#run");
+await page.waitForSelector("#verdict .feedback.bad", { timeout: 30000 });
+ok((await page.locator("#verdict").innerText()).includes("NameError"), "Lab: Python errors are explained");
+
+// ---------- 5f. Weekly check ----------
+await go("#/weekly");
+await page.click("#start");
+for (let i = 0; i < 12; i++) {
+  await page.waitForSelector("#go");
+  if (await page.locator(".opt").count()) await page.locator(".opt").first().click();
+  await page.click("#go");
+}
+await page.waitForSelector(".results");
+ok((await main()).includes("of 12"), "Weekly check ends with a score out of 12");
 
 // ---------- 6. final project → portfolio ----------
 await go("#/path/prog");

@@ -15,6 +15,8 @@ import { loadContent, inboxCount, restoreApproved } from "./content.js";
 import { viewBrain, refreshBrainFile } from "./brain-view.js";
 import { viewDictionary, viewTermEntry, viewMyWords, termCard } from "./dictionary-view.js";
 import { viewMath, viewMathTopic, viewMathPractice } from "./math-view.js";
+import { viewLab, viewLabChallenge } from "./lab-view.js";
+import { viewWeekly, weeklyDone } from "./weekly-view.js";
 import { loadDict, termOfTheDay, dictStats, findTerm as findDictEntry } from "./dictionary/index.js";
 import { loadMath, TOPICS as MATH_TOPICS } from "./math.js";
 import { SUBJECT_COLORS } from "./brain.js";
@@ -117,6 +119,8 @@ const routes = {
   mywords: () => viewMyWords(app, hooks),
   math: (id) => (id ? viewMathTopic(app, hooks, id) : viewMath(app, hooks)),
   mathpractice: (id) => viewMathPractice(app, hooks, id),
+  lab: (id) => (id ? viewLabChallenge(app, hooks, id) : viewLab(app)),
+  weekly: () => viewWeekly(app, hooks),
   portfolio: () => viewPortfolio(app),
   english: viewEnglish,
   notebook: viewNotebook,
@@ -256,6 +260,7 @@ async function viewHome() {
         <span class="muted small mono">${xp}/${prog.goal} XP today</span></div>
       ${plan}
       ${weakList.length ? `<div class="weak"><b>Weak spots</b> ${weakList.join("")}</div>` : ""}
+      ${!weeklyDone() ? `<a class="plan-extra" href="#/weekly">${icon("target", 16)} This week's check is waiting: 12 mixed questions, no hints</a>` : ""}
       ${inbox ? `<a class="plan-extra" href="#/learn">${icon("inbox", 16)} ${inbox} new ${inbox === 1 ? "item waits" : "items wait"} for your OK in Learn</a>` : ""}
     </section>
 

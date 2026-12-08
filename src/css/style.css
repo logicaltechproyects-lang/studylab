@@ -973,6 +973,20 @@ body:not(.show-es) .es-help { display: none; }
 .refl-list li { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: .8rem 1rem; }
 .refl-list p { margin: .3rem 0 0; }
 
+/* ---------- v4.3: Python Lab and Weekly check ---------- */
+.labpage { --c: var(--accent); max-width: 1040px; margin: 0 auto; }
+.labpage .lead { font-size: 1.1rem; margin: .2rem 0 .6rem; }
+.lab-grid { margin: 1rem 0 .4rem; }
+.lab-grid textarea { min-height: 280px; }
+.lab-out { margin: 0; padding: .8rem; min-height: 90px; max-height: 180px; overflow: auto; font-family: var(--mono); font-size: .85rem; color: #d6e2ee; white-space: pre-wrap; border-bottom: 1px solid var(--line); }
+.mtopic.solved { border-left-color: var(--accent); }
+.wk-history { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .4rem; }
+.wk-history li { display: grid; grid-template-columns: auto auto 1fr; gap: .7rem; align-items: center; }
+.wk-quote { margin: .4rem 0 .8rem; padding: .7rem 1rem; border-left: 3px solid var(--sky); background: var(--panel-2); border-radius: 0 10px 10px 0; font-size: 1.05rem; }
+.wk-review { text-align: left; }
+.wk-item { border-top: 1px solid var(--line); padding: .8rem 0; }
+.wk-item p { margin: .3rem 0; }
+
 /* ---------- toast messages ---------- */
 .toast {
   position: fixed; bottom: 1.5rem; left: calc(50% + var(--side) / 2); transform: translateX(-50%);

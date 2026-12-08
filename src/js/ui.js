@@ -55,7 +55,7 @@ export const NAV = [
 // Which section each screen belongs to.
 export const SECTION_OF = {
   home: "home", learn: "learn", path: "learn", lesson: "learn", preview: "learn",
-  math: "learn", mathpractice: "learn", dictionary: "dictionary", dict: "dictionary", mywords: "dictionary",
+  math: "learn", mathpractice: "learn", lab: "learn", dictionary: "dictionary", dict: "dictionary", mywords: "dictionary", weekly: "practice",
   review: "practice", english: "practice",
   notebook: "knowledge", brain: "knowledge", add: "knowledge", edit: "knowledge", term: "knowledge", portfolio: "knowledge",
   settings: "settings",
@@ -69,10 +69,12 @@ const TABS = {
   learn: [
     { id: "learn", label: "Paths", href: "#/learn", icon: "route" },
     { id: "math", label: "Math", href: "#/math", icon: "calculator" },
+    { id: "lab", label: "Python Lab", href: "#/lab", icon: "play" },
   ],
   practice: [
     { id: "review", label: "Review cards", href: "#/review", icon: "rotate-ccw" },
     { id: "english", label: "English words", href: "#/english", icon: "languages" },
+    { id: "weekly", label: "Weekly check", href: "#/weekly", icon: "target" },
   ],
   knowledge: [
     { id: "notebook", label: "Notebook", href: "#/notebook", icon: "layers" },

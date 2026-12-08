@@ -40,5 +40,9 @@ export async function runPython(code, tests, timeoutMs = 8000) {
     return { error: { type: "Timeout", msg: "Your program took too long — maybe a loop that never ends.", line: null }, out: "", results: tests.map((t) => ({ ok: false, got: "(no result)", expect: t.out ?? t.expect, call: t.call })) };
   }
   if (res.error) return { error: { type: "Python", msg: res.error, line: null }, out: "", results: [] };
-  return JSON.parse(res.out.trim().split("\n").pop());
+  try {
+    return JSON.parse(res.out.trim().split("\n").pop());
+  } catch {
+    return { error: { type: "Python", msg: "Could not read the result. Try running again.", line: null }, out: res.out || "", results: [] };
+  }
 }

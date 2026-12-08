@@ -59,6 +59,11 @@ Plan: `docs/superpowers/specs/2026-12-08-studylab-4-design.md` (con las 10 respu
 - Math: 19 temas con generador de problemas y ejemplos resueltos que se retiran.
 - Camino How to Study primero; app toda en inglés (ayuda en español opcional); plan del día de ~1 hora.
 
+### [hecho] v4.1 a 4.3 (2026-12-08)
+- 4.1: código e ideas de proyectos abiertos (`docs/investigacion-repos-abiertos-2026-12-08.md`): FSRS, tarjetas difíciles, pistas y errores típicos.
+- 4.2: crítica ronda 2 (Perplexity): "What does it print?", rúbrica Feynman, puntos débiles, plan de 20/40/60 min, reflexión "Use it".
+- 4.3: crítica ronda 3 (ChatGPT, 9,3/10): **Python Lab** con Python real (Pyodide) y **Weekly check** sin pistas.
+
 ### Próxima versión (recomendado por las críticas)
 - Modo empleo: cada proyecto como entregable verificable (brief, presupuesto, sitio, código con pruebas) y página de portafolio con capturas.
 - Tarjetas de aplicación (casos de negocio) además de las de definición.

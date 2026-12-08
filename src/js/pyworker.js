@@ -5,8 +5,11 @@ importScripts("../vendor/pyodide/pyodide.js");
 
 const ready = loadPyodide({ indexURL: new URL("../vendor/pyodide/", self.location.href).href });
 
-self.onmessage = async (e) => {
-  const { id, code } = e.data;
+// Run one program at a time (each run captures its own output).
+let queue = Promise.resolve();
+self.onmessage = (e) => { queue = queue.then(() => runOne(e.data)); };
+
+async function runOne({ id, code }) {
   try {
     const py = await ready;
     let out = "";
@@ -17,5 +20,5 @@ self.onmessage = async (e) => {
   } catch (err) {
     self.postMessage({ id, error: String(err && err.message || err) });
   }
-};
+}
 ready.then(() => self.postMessage({ id: "ready" }), (err) => self.postMessage({ id: "ready", error: String(err) }));

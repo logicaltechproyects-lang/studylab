@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { TERMS, validateTerm, termOfTheDay, stage, dictStats } from "../src/js/dictionary/index.js";
 import { TOPICS, rng, checkMath, showAnswer, recordAnswer, topicLevel, diagnose } from "../src/js/math.js";
 import { PY_PRACTICE } from "../src/js/dictionary/python-practice.js";
+import { CHALLENGES, harness } from "../src/js/lab.js";
 
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL " + m); } };
@@ -33,6 +34,13 @@ for (const [id, list] of Object.entries(PY_PRACTICE)) {
   }
 }
 console.log(`python: ${py} examples run and compared`);
+for (const c of CHALLENGES) {
+  const run = (code) => JSON.parse(execFileSync("python", ["-I", "-c", harness(code, c.tests)], { encoding: "utf8", timeout: 15000 }).trim().split("\n").pop());
+  ok(run(c.solution).results.every((r) => r.ok), `lab ${c.id}: the solution must pass its tests`);
+  ok(!run(c.starter).results.every((r) => r.ok), `lab ${c.id}: the starter must NOT pass yet`);
+  ok(c.terms.every((t) => ids.has(t) || ["modulo", "algorithm"].includes(t)), `lab ${c.id}: links to known terms`);
+}
+console.log(`python lab: ${CHALLENGES.length} challenges checked with real Python`);
 
 const d = {};
 ok(termOfTheDay(d, "2026-12-08").level === 1, "term of the day starts with level 1");

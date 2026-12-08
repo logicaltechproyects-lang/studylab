@@ -23,8 +23,8 @@ StudyLab es para **aprender a estudiar y aprender informática todo lo posible**
 |---|---|---|
 | **Today** | Tu plan del día (~1 hora): 3 términos, 1 lección, práctica de matemáticas y repaso | `H` |
 | **Dictionary** | **Tech terms**: 80+ términos de informática, herramientas y Python explicados a fondo · **My words**: tu diccionario de inglés A–Z | `D` |
-| **Learn** | **Paths**: 12 caminos (empieza por How to Study) · **Math**: álgebra y matemática para informática con práctica ilimitada | `L` / `M` |
-| **Practice** | Repasar tarjetas y practicar palabras en inglés | `R` |
+| **Learn** | **Paths**: 12 caminos (empieza por How to Study) · **Math**: álgebra y matemática para informática con práctica ilimitada · **Python Lab**: 16 retos con Python real | `L` / `M` |
+| **Practice** | Repasar tarjetas (FSRS), practicar palabras en inglés y el **Weekly check** (12 preguntas mezcladas sin pistas) | `R` |
 | **Knowledge** | Cuaderno, Brain (mapa 3D/2D) y Portafolio | `K` |
 | **Settings** | IA, ayuda en español (apagada por defecto), respaldos y atajos | |
 
@@ -33,6 +33,11 @@ Cada término tiene: qué es, una comparación, un ejemplo real, cómo se usa (e
 con qué no confundirlo, términos relacionados, **Read it in context** (reconocerlo en un texto) y
 **Explain it in your own words** (técnica Feynman). Etapas: New → Learned → Explained → Understood.
 "Learn it" lo pasa a tus tarjetas y a tu Brain.
+
+## Python Lab
+Python de verdad dentro de la app, sin internet (Pyodide). 16 retos en 4 niveles: completar código,
+corregir errores, escribir funciones y mini proyectos (reporte de notas, inventario, juego de preguntas).
+Cada reto se corrige con pruebas; si el código falla, explica el tipo de error.
 
 ## Math
 19 temas: álgebra (operaciones, términos semejantes, ecuaciones, desigualdades, funciones, pendiente,
