@@ -46,7 +46,15 @@ export const onTermsChange = (fn) => { changed = fn; };
 const after = (p) => p.then((r) => { changed(); return r; });
 
 export const saveTerm = (term) => after(run("readwrite", (s) => s.put(term)));
-export const deleteTerm = (id) => after(run("readwrite", (s) => s.delete(id)));
+// A deleted word is remembered (id → when), so merging with another copy of the app never brings it back.
+export const deleteTerm = (id) => {
+  try {
+    const gone = JSON.parse(localStorage.getItem("studylab.deleted") || "{}");
+    gone[id] = Date.now();
+    localStorage.setItem("studylab.deleted", JSON.stringify(gone));
+  } catch { /* the word is still deleted */ }
+  return after(run("readwrite", (s) => s.delete(id)));
+};
 
 // Replace everything (used by "Import backup").
 export async function replaceAll(terms) {

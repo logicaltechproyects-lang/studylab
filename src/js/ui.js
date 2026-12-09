@@ -22,6 +22,16 @@ export function md(text) {
 // Same, but for one line (no <p>).
 export const mdLine = (text) => md(text).replace(/^<p>|<\/p>$/g, "");
 
+// Wraps a click or submit handler so a double click runs it only once at a time.
+export const guard = (fn) => {
+  let busy = false;
+  return async (...args) => {
+    if (busy) { args[0]?.preventDefault?.(); return; }
+    busy = true;
+    try { return await fn(...args); } finally { busy = false; }
+  };
+};
+
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 export function speak(text, lang = "en-US") {

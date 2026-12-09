@@ -9,7 +9,7 @@ import { getAllTerms, saveTerm } from "./db.js";
 import { newCard, isDue } from "./srs.js";
 import { aiFill, aiOn } from "./ai.js";
 import { POS, isEnglish } from "./english.js";
-import { esc, uid, toast, speak } from "./ui.js";
+import { esc, uid, toast, speak, guard } from "./ui.js";
 import { icon } from "./icons.js";
 import { SUBJECT_COLORS } from "./brain.js";
 import { PY_PRACTICE } from "./dictionary/python-practice.js";
@@ -17,7 +17,7 @@ import { PY_PRACTICE } from "./dictionary/python-practice.js";
 const showEs = () => localStorage.getItem("studylab.es") === "1";
 const catColor = { Concept: "#38bdf8", Tool: "#a3e635", Python: "#facc15", Work: "#f472b6" };
 const dots = (level) => `<span class="lvl-dots" title="Level ${level} of 3">${[1, 2, 3].map((k) => `<i class="${k <= level ? "on" : ""}"></i>`).join("")}</span>`;
-const stageTag = (s) => `<span class="stage st-${s}">${STAGES[s]}</span>`;
+const stageTag = (s) => `<span class="stage-tag st-${s}">${STAGES[s]}</span>`;
 
 // The card used in lists and on Today.
 export function termCard(t, d, big = false) {
@@ -62,7 +62,7 @@ export function viewDictionary(app, h) {
     </div>
     <div class="cat-chips">
       <button class="tag ${!cat ? "active" : ""}" data-cat="">All</button>
-      ${CATEGORIES.map((c) => `<button class="tag ${cat === c ? "active" : ""}" data-cat="${c}" title="${esc(CAT_INFO[c])}"><span class="dot" style="background:${catColor[c]}"></span>${c}</button>`).join("")}
+      ${CATEGORIES.map((c) => `<button class="tag ${cat === c ? "active" : ""}" data-cat="${c}" title="${esc(CAT_INFO[c])}"><span class="dot" style="--c:${catColor[c]};background:var(--cf)"></span>${c}</button>`).join("")}
     </div>
     <p class="muted small" id="dcount"></p>
     <div class="tgrid" id="tgrid"></div>`;
@@ -182,7 +182,8 @@ export async function viewTermEntry(app, h, id) {
   const update = (patch) => { const dd = loadDict(); dd[t.id] = { ...(dd[t.id] || {}), ...patch }; saveDict(dd); };
 
   // Learn it → becomes a flashcard (and a node in the Brain).
-  document.getElementById("learn")?.addEventListener("click", async () => {
+  document.getElementById("learn")?.addEventListener("click", async (e) => {
+    e.currentTarget.disabled = true; // a double click must not make two cards
     const all = await getAllTerms();
     if (!all.some((x) => x.term.toLowerCase() === t.term.toLowerCase())) {
       const now = Date.now();
@@ -341,7 +342,7 @@ export async function viewMyWords(app, h) {
     } catch (err) { msg.textContent = ""; toast(err.message, "err"); }
   };
 
-  form.onsubmit = async (e) => {
+  form.onsubmit = guard(async (e) => {
     e.preventDefault();
     const name = f("term").value.trim();
     if (!name) return;
@@ -359,6 +360,6 @@ export async function viewMyWords(app, h) {
     toast(`"${name}" saved in your dictionary.`);
     h.updateSidebar();
     viewMyWords(app, h);
-  };
+  });
   document.onkeydown = (e) => { if (e.key === "Enter" && e.ctrlKey) form.requestSubmit(); };
 }

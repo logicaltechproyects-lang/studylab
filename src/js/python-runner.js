@@ -28,6 +28,7 @@ export async function runPython(code, tests, timeoutMs = 8000) {
   if (!worker) start();
   const boot = await ready; // the time limit only counts once Python is loaded
   if (boot.error) return { error: { type: "Python", msg: "Python could not start: " + boot.error, line: null }, out: "", results: [] };
+  const w = worker; // the worker this run uses (it may be replaced while we wait)
   const id = ++seq;
   const answer = new Promise((resolve) => waiting.set(id, { resolve }));
   worker.postMessage({ id, code: harness(code, tests) });
@@ -35,8 +36,8 @@ export async function runPython(code, tests, timeoutMs = 8000) {
   const res = await Promise.race([answer, timeout]);
   if (res.timeout) {
     waiting.delete(id);
-    worker.terminate(); // stop the stuck program
-    worker = null;
+    w.terminate(); // stop the stuck program
+    if (worker === w) worker = null;
     return { error: { type: "Timeout", msg: "Your program took too long — maybe a loop that never ends.", line: null }, out: "", results: tests.map((t) => ({ ok: false, got: "(no result)", expect: t.out ?? t.expect, call: t.call })) };
   }
   if (res.error) return { error: { type: "Python", msg: res.error, line: null }, out: "", results: [] };

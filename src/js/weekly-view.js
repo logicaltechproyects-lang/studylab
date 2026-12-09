@@ -89,7 +89,14 @@ function run(app, h) {
       app.querySelectorAll(".opt").forEach((x) => x.classList.toggle("sel", x === b));
     }));
     document.getElementById("ans")?.focus();
+    // Next starts disabled for a moment, so the second click of a double click
+    // cannot also answer the new question.
+    const goBtn = document.getElementById("go");
+    goBtn.disabled = true;
+    setTimeout(() => { goBtn.disabled = false; }, 350);
     const next = () => {
+      if (goBtn.disabled) return;
+      goBtn.disabled = true;
       const input = document.getElementById("ans")?.value ?? "";
       const clean = (s) => String(s).replace(/\r/g, "").split("\n").map((l) => l.trimEnd()).join("\n").trim();
       let ok = false;

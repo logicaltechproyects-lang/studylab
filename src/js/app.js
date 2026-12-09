@@ -6,7 +6,7 @@ import { newCard, review, isDue, previewInterval, isLeech } from "./srs.js";
 import { aiFill, aiCheckSentence, aiOn, loadSettings, saveSettings } from "./ai.js";
 import { POS, isEnglish, findWord, makeCloze, checkAnswer, pickMode, sentenceFor } from "./english.js";
 import { isDesktop, autoBackup, exportBackup, backupFolder, today, restoreExtra } from "./backup.js";
-import { esc, uid, speak, toast, navHtml, subnavHtml, SECTION_OF } from "./ui.js";
+import { esc, uid, speak, toast, guard, navHtml, subnavHtml, SECTION_OF } from "./ui.js";
 import { icon } from "./icons.js";
 import { PATHS } from "./paths/index.js";
 import { loadProgress, saveProgress, nextLesson, masteryLevel, xpToday, allLessons } from "./learn.js";
@@ -21,7 +21,7 @@ import { loadDict, termOfTheDay, dictStats, findTerm as findDictEntry } from "./
 import { loadMath, TOPICS as MATH_TOPICS } from "./math.js";
 import { SUBJECT_COLORS } from "./brain.js";
 import { THEMES, getTheme, setTheme, mountThemeSwitch } from "./theme.js";
-import { openVault } from "./vault.js";
+import { openVault, replacingOnPurpose, vaultProblem } from "./vault.js";
 
 export const SUBJECTS = [
   "Programming", "Hardware & Software", "Tools", "Networks", "AI",
@@ -151,7 +151,9 @@ async function router() {
   updateSidebar();
 }
 
-window.addEventListener("hashchange", router);
+// Nothing reacts to clicks or keys until your saved progress has been loaded (see "start" below).
+let started = false;
+window.addEventListener("hashchange", () => { if (started) router(); });
 mountThemeSwitch();
 // The Brain draws its colors in JavaScript, so it is redrawn when the theme changes.
 window.addEventListener("themechange", () => { if (location.hash.startsWith("#/brain")) router(); });
@@ -342,6 +344,7 @@ function bindOnboarding() {
     saveProgress(p);
     localStorage.setItem("studylab.profile", JSON.stringify({ goal: v("goal"), level: v("level"), time: v("time"), first }));
     localStorage.setItem("studylab.welcomed", "1");
+    localStorage.setItem("studylab.planTime", String({ 15: 20, 30: 40, 60: 60 }[v("time")] || 40)); // Today's plan uses the time you chose (20/40/60 min)
     const path = PATHS.find((x) => x.id === first);
     form.closest(".onboarding").innerHTML = `
       <p class="eyebrow">Your plan</p>
@@ -435,7 +438,7 @@ async function viewEnglish() {
 
   document.getElementById("aiBtn").onclick = () => runAiFill(form, "English");
 
-  form.onsubmit = async (e) => {
+  form.onsubmit = guard(async (e) => {
     e.preventDefault();
     const name = f("term").value.trim();
     if (!name) return;
@@ -463,7 +466,7 @@ async function viewEnglish() {
     f("term").focus();
     await load();
     updateSidebar();
-  };
+  });
 
   document.onkeydown = (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit();
@@ -633,7 +636,7 @@ async function viewTerm(id) {
   };
 
   const sf = document.getElementById("sf");
-  sf.onsubmit = async (e) => {
+  sf.onsubmit = guard(async (e) => {
     e.preventDefault();
     const text = sf.elements.s.value.trim();
     if (!text) return;
@@ -668,7 +671,7 @@ async function viewTerm(id) {
     } finally {
       btn.disabled = false;
     }
-  };
+  });
 }
 
 // ---------- ADD / EDIT ----------
@@ -730,7 +733,7 @@ async function viewEdit(param = "") {
 
   document.getElementById("aiBtn").onclick = () => runAiFill(form, f("subject").value);
 
-  form.onsubmit = async (e) => {
+  form.onsubmit = guard(async (e) => {
     e.preventDefault();
     const name = f("term").value.trim();
     if (!name) return;
@@ -762,7 +765,7 @@ async function viewEdit(param = "") {
     localStorage.setItem("studylab.lastSubject", term.subject);
     toast(editing ? "Saved" : `"${term.term}" added — it's now a flashcard`);
     location.hash = `#/term/${term.id}`;
-  };
+  });
 
   document.onkeydown = (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit();
@@ -903,9 +906,16 @@ async function viewReview(subject = "") {
     };
   }
 
+  let grading = false; // a double click on a grade button counts once
   async function grade(r) {
+    if (grading) return;
+    grading = true;
+    try { await gradeNow(r); } finally { grading = false; }
+  }
+  async function gradeNow(r) {
     const t = queue[i];
     t.card = review(t.card, r);
+    t.reviewedAt = Date.now(); // lets a merge between two copies of the app keep the newest review
     await saveTerm(t);
     logReview();
     done++;
@@ -1050,6 +1060,7 @@ async function viewSettings() {
       const data = JSON.parse(await file.text());
       if (data.app !== "studylab" || !Array.isArray(data.terms)) throw new Error("This is not a StudyLab backup.");
       if (!confirm(`Replace your ${count} terms with ${data.terms.length} terms from the backup?`)) return;
+      replacingOnPurpose(); // importing a backup may leave fewer words, and that is intended
       await replaceAll(data.terms.filter((t) => t && t.id && t.term && t.card));
       restoreExtra(data); // lesson progress and review history (backups from v3 on)
       await restoreApproved(data.content); // lessons you approved
@@ -1064,6 +1075,8 @@ async function viewSettings() {
 // ---------- global shortcuts ----------
 
 document.addEventListener("keydown", (e) => {
+  if (!started) return;
+  if (document.body.classList.contains("focus")) return; // inside a lesson or practice: letters never leave it
   const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
@@ -1093,7 +1106,9 @@ openVault().then(() => {
   document.body.classList.toggle("show-es", localStorage.getItem("studylab.es") === "1"); // Spanish help is off by default
   setTheme(getTheme(), { quiet: true });
 }).then(() => loadContent()).finally(() => {
+  started = true;
   router();
+  if (vaultProblem()) toast("Your progress file could not be read, so it is not being updated. Your work is still kept in the app. Close StudyLab and open it again.", "err");
   autoBackup();
   refreshBrainFile(); // brain.md: a summary of what you know, for Claude
 });

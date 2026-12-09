@@ -29,7 +29,7 @@ export function viewLab(app) {
       </div>
     </section>
     ${LAB_LEVELS.map((name, lv) => `
-      <h2 class="section-title"><span><span class="dot-lg" style="background:${levelColor[lv]}"></span>${lv + 1}. ${name}</span>
+      <h2 class="section-title"><span><span class="dot-lg" style="--c:${levelColor[lv]};background:var(--cf)"></span>${lv + 1}. ${name}</span>
         <span class="muted small">${CHALLENGES.filter((c) => c.level === lv && lab[c.id]?.solved).length}/${CHALLENGES.filter((c) => c.level === lv).length}</span></h2>
       <div class="mgrid">${CHALLENGES.filter((c) => c.level === lv).map((c) => `
         <a class="mtopic ${lab[c.id]?.solved ? "solved" : ""}" href="#/lab/${c.id}" style="--c:${levelColor[lv]}">
@@ -96,7 +96,10 @@ export function viewLabChallenge(app, h, id) {
 
   const errorBox = (err) => {
     if (!err) return "";
-    const help = ERROR_HELP[err.type] || "";
+    let help = ERROR_HELP[err.type] || "";
+    if (/\binput\s*\(/.test(code.value) && /I\/O error|EOF|stdin/i.test(err.msg || "")) {
+      help = "The Lab cannot ask you questions while it runs, so input() does not work here. Put the value in a variable instead, for example: name = \"Ana\".";
+    }
     return `<div class="feedback bad"><p><b>${esc(err.type)}${err.line ? ` on line ${err.line}` : ""}:</b> ${esc(err.msg)}</p>${help ? `<p class="small">${esc(help)}</p>` : ""}</div>`;
   };
 
@@ -104,6 +107,7 @@ export function viewLabChallenge(app, h, id) {
     state.textContent = "running…";
     out.textContent = "";
     const r = await runPython(code.value, c.tests);
+    if (!code.isConnected) return; // you left this challenge while it was running: show nothing
     state.textContent = "ready";
     out.textContent = r.out || (r.error ? "" : "(nothing printed)");
     const verdict = document.getElementById("verdict");

@@ -838,7 +838,7 @@ export function viewPortfolio(app) {
       <div class="row"><button class="btn" id="copyAll">${icon("layers", 16)} Copy all as text</button></div>
       <div class="portfolio">${items.map((it, k) => `
         <article class="card pf" style="--c:${it.path.color}">
-          <span class="eyebrow" style="color:${it.path.color}">${esc(it.path.title)} · ${new Date(it.at).toLocaleDateString()}</span>
+          <span class="eyebrow" style="--c:${it.path.color};color:var(--ct)">${esc(it.path.title)} · ${new Date(it.at).toLocaleDateString()}</span>
           <h2>${esc(it.title)}</h2>
           ${it.link ? `<p class="small mono">${esc(it.link)}</p>` : ""}
           <h3>What I built</h3><p>${esc(it.built)}</p>

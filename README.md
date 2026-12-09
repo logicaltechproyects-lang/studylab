@@ -91,7 +91,10 @@ Para revisar un archivo a mano: `node scripts/validate-pack.mjs <archivo.json>`.
 | `Ctrl+Enter` | guardar |
 
 ## Tus datos
-- Se guardan dentro de la app, en tu PC (términos, tarjetas y progreso de lecciones).
+- Todo tu progreso (lecciones, XP, prácticas, Python Lab, tarjetas y palabras) se guarda solo en
+  `C:\Users\logic\Documents\2-Apps\StudyLab-datos\progress.json`, un momento después de cada cambio y otra vez al cerrar.
+  Actualizar o reinstalar la app no lo toca.
+- Solo se abre una StudyLab a la vez; si la abres otra vez, se muestra la ventana que ya estaba abierta.
 - **Respaldo automático:** cada día que abres la app se guarda una copia en
   `C:\Users\logic\Documents\2-Apps\StudyLab-datos\backups` (se conservan las últimas 14).
 - **Copia extra:** Settings → Export backup (por ejemplo, a Google Drive o una USB).

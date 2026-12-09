@@ -48,7 +48,7 @@ export function viewMath(app, h) {
       </div>
     </section>
     ${GROUPS.map((g) => `
-      <h2 class="section-title"><span><span class="dot-lg" style="background:${groupColor[g]}"></span>${g}</span>
+      <h2 class="section-title"><span><span class="dot-lg" style="--c:${groupColor[g]};background:var(--cf)"></span>${g}</span>
         <span class="muted small">${TOPICS.filter((t) => t.group === g).length} topics</span></h2>
       <div class="mgrid">${TOPICS.filter((t) => t.group === g).map(card).join("")}</div>`).join("")}`;
   void h;
@@ -133,6 +133,7 @@ function practice(app, h, topic) {
   let right = 0;
   let current = null;
   let answered = false;
+  let xpGot = 0; // XP really earned in this practice (hints give none)
   let hinted = false; // a hint was used: the answer still counts for your level, but gives no XP
 
   document.body.classList.add("focus");
@@ -193,7 +194,7 @@ function practice(app, h, topic) {
     const mm = loadMath();
     recordAnswer(mm, current.t.id, ok);
     saveMath(mm);
-    if (ok) { right++; if (!hinted) addXp(1); }
+    if (ok) { right++; if (!hinted) { addXp(1); xpGot++; } }
     const why = ok ? "" : diagnose(current.p, input.value);
     foot.className = `lfoot ${ok ? "good" : "bad"}`;
     msg.innerHTML = `<b>${ok ? (hinted ? "Correct (with a hint)" : "Correct") : `The answer is ${esc(showAnswer(current.p))}`}</b>
@@ -214,7 +215,7 @@ function practice(app, h, topic) {
         <h1>${right} of ${N} correct</h1>
         <p class="muted">${pct >= 80 ? "Great — you can move to a harder topic." : pct >= 50 ? "Good progress. Read the worked example again and practice once more." : "Study the worked example step by step, then try again."}</p>
         <div class="res-stats three">
-          <div class="stat good"><b>+${right}</b><span>XP</span></div>
+          <div class="stat good"><b>+${xpGot}</b><span>XP</span></div>
           <div class="stat"><b>${pct}%</b><span>Accuracy</span></div>
           <div class="stat"><b>${topic ? MATH_LEVELS[topicLevel(loadMath()[topic.id])] : "—"}</b><span>Your level</span></div>
         </div>

@@ -31,12 +31,22 @@ export function restoreExtra(data) {
   }
 }
 
-// Runs once when the app opens. Overwrites today's file, deletes the oldest ones.
+// Runs once when the app opens. Updates today's file (unless it would shrink), deletes the oldest ones.
 export async function autoBackup() {
   if (!isDesktop()) return;
   const call = (cmd, args) => window.__TAURI__.core.invoke(cmd, args); // Rust commands in src-tauri/src/lib.rs
   try {
-    await call("data_write", { path: `${DIR}/studylab-${today()}.json`, text: await backupJson() });
+    const path = `${DIR}/studylab-${today()}.json`;
+    const json = await backupJson();
+    // Never replace today's backup with a smaller one (a bad restore must not erase the good copy).
+    let keep = false;
+    if (await call("data_exists", { path })) {
+      try {
+        const old = JSON.parse(await call("data_read", { path })), now = JSON.parse(json);
+        keep = (old.terms?.length || 0) > (now.terms?.length || 0);
+      } catch { keep = false; }
+    }
+    if (!keep) await call("data_write", { path, text: json });
     const files = (await call("data_list", { dir: DIR }))
       .filter((n) => /^studylab-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
     for (const old of files.slice(0, Math.max(0, files.length - KEEP))) {
