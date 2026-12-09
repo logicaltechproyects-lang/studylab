@@ -7,10 +7,10 @@
 // which Claude reads the next day.
 //
 // Where the files live (desktop app):
-//   %APPDATA%\com.logicaltech.studylab\content\inbox\      ← Claude writes here
-//   %APPDATA%\com.logicaltech.studylab\content\approved\
-//   %APPDATA%\com.logicaltech.studylab\content\rejected\
-//   %APPDATA%\com.logicaltech.studylab\content\feedback.json
+//   Documents\2-Apps\StudyLab-datos\content\inbox\      ← Claude writes here
+//   Documents\2-Apps\StudyLab-datos\content\approved\
+//   Documents\2-Apps\StudyLab-datos\content\rejected\
+//   Documents\2-Apps\StudyLab-datos\content\feedback.json
 // In the browser version there are no real files, so the same folders are kept in localStorage
 // (only useful for testing).
 

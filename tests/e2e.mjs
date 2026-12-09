@@ -252,7 +252,19 @@ ok(!(await page.locator("main img, main script").count()), "HTML typed by the us
 await go("#/settings");
 const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#exp")]);
 const backup = JSON.parse(await readFile(await dl.path(), "utf8"));
-ok(backup.version === 3 && backup.terms.length > 3, "backup has the terms");
+ok(backup.version >= 4 && backup.terms.length > 3, "backup has the terms");
+ok(Object.keys(backup.extra).filter((k) => k.startsWith("studylab.")).length >= 3 && !JSON.stringify(backup.extra).includes("claudeKey"),
+  "backup has every progress key and never the API key");
+
+// ---------- 9. Day / Night colors ----------
+await go("#/home");
+const themeOf = () => page.evaluate(() => document.documentElement.dataset.theme || "classic");
+const before = await themeOf();
+await page.click("#themeSwitch");
+const after = await themeOf();
+ok(before !== after && ["day", "night"].includes(after), "corner button switches between Day and Night");
+ok((await page.evaluate(() => localStorage.getItem("studylab.theme"))) === after, "the chosen colors are remembered");
+await page.click("#themeSwitch");
 ok(JSON.parse(backup.extra["studylab.learn"]).projects.prog, "backup has lesson progress and projects");
 
 ok(!errors.length, "no JavaScript errors" + (errors.length ? ":\n  " + errors.join("\n  ") : ""));

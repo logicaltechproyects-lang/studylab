@@ -40,8 +40,13 @@ async function run(mode, fn) {
 
 export const getAllTerms = () => run("readonly", (s) => s.getAll());
 export const getTerm = (id) => run("readonly", (s) => s.get(id));
-export const saveTerm = (term) => run("readwrite", (s) => s.put(term));
-export const deleteTerm = (id) => run("readwrite", (s) => s.delete(id));
+// vault.js listens here, to save your progress file after every change.
+let changed = () => {};
+export const onTermsChange = (fn) => { changed = fn; };
+const after = (p) => p.then((r) => { changed(); return r; });
+
+export const saveTerm = (term) => after(run("readwrite", (s) => s.put(term)));
+export const deleteTerm = (id) => after(run("readwrite", (s) => s.delete(id)));
 
 // Replace everything (used by "Import backup").
 export async function replaceAll(terms) {
@@ -51,7 +56,7 @@ export async function replaceAll(terms) {
     const store = tx.objectStore(STORE);
     store.clear();
     for (const t of terms) store.put(t);
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => { changed(); resolve(); };
     tx.onerror = () => reject(tx.error);
   });
 }

@@ -35,8 +35,12 @@ export async function viewBrain(app) {
   document.body.classList.add("brain-mode");
 
   const count = (t) => graph.nodes.filter((n) => n.type === t).length;
-  let paletteKey = localStorage.getItem("studylab.brainPalette") || "neon";
-  if (!BRAIN_PALETTES[paletteKey]) paletteKey = "neon";
+  // Each theme remembers its own Brain palette; Night starts with the warm "Ember" one.
+  const night = document.documentElement.dataset.theme === "night";
+  const palStore = night ? "studylab.brainPalette.night" : "studylab.brainPalette";
+  const palDefault = night ? "ember" : "neon";
+  let paletteKey = localStorage.getItem(palStore) || palDefault;
+  if (!BRAIN_PALETTES[paletteKey]) paletteKey = palDefault;
   const subjects = [...new Set(graph.nodes.filter((n) => n.type === "subject").map((n) => n.name))];
 
   app.innerHTML = `
@@ -136,7 +140,7 @@ export async function viewBrain(app) {
     .nodeColor(nodeColor)
     .nodeLabel((n) => `<div class="brain-tip"><b>${esc(n.name)}</b><span>${TYPE_LABEL[n.type]}${n.text ? " · " + esc(n.text) : ""}</span></div>`)
     .linkOpacity(0.8)
-    .linkColor((l) => (linkLit(l) ? (focus() ? pal.accent : pal.link) : "#263140"))
+    .linkColor((l) => (linkLit(l) ? (focus() ? pal.accent : pal.link) : (pal.dim || "#263140")))
     .linkWidth((l) => (focus() && linkLit(l) ? 0.9 : linkLit(l) ? 0.35 : 0.15)) // thin tubes: visible from any angle
     .linkDirectionalParticles((l) => (focus() && linkLit(l) ? 3 : 0))
     .linkDirectionalParticleWidth(1.2)
@@ -197,7 +201,7 @@ export async function viewBrain(app) {
   document.getElementById("pal").onchange = (e) => {
     paletteKey = e.target.value;
     pal = BRAIN_PALETTES[paletteKey];
-    localStorage.setItem("studylab.brainPalette", paletteKey);
+    localStorage.setItem(palStore, paletteKey);
     paint();
     refresh();
   };

@@ -6,6 +6,7 @@
 
 import { getAllTerms } from "./db.js";
 import { approvedForBackup } from "./content.js";
+import { snapshot } from "./vault.js";
 
 export const isDesktop = () => !!window.__TAURI__;
 const KEEP = 14;
@@ -13,25 +14,20 @@ const DIR = "backups";
 
 export const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
 
-// Besides the terms, the backup keeps your lesson progress and review history.
-const EXTRA_KEYS = ["studylab.learn", "studylab.reviewLog", "studylab.dict", "studylab.math", "studylab.profile", "studylab.es"];
-
+// Besides the terms, the backup keeps ALL your progress: lessons, XP, math, Python Lab,
+// weekly checks, review history, your words and preferences (never the Claude API key).
 export async function backupJson() {
-  const extra = {};
-  for (const k of EXTRA_KEYS) {
-    const v = localStorage.getItem(k);
-    if (v) extra[k] = v;
-  }
-  const data = { app: "studylab", version: 3, exportedAt: new Date().toISOString(), terms: await getAllTerms(), extra,
+  const snap = await snapshot();
+  const data = { app: "studylab", version: 4, exportedAt: new Date().toISOString(), terms: snap.terms, extra: snap.extra,
     content: await approvedForBackup() };
   return JSON.stringify(data, null, 2);
 }
 
-// Used by "Import backup": puts the progress back (old backups don't have it, that's fine).
+// Used by "Import backup": puts the progress back (old backups have fewer keys, that's fine).
 export function restoreExtra(data) {
   if (!data || typeof data.extra !== "object" || !data.extra) return;
-  for (const k of EXTRA_KEYS) {
-    if (typeof data.extra[k] === "string") localStorage.setItem(k, data.extra[k]);
+  for (const [k, v] of Object.entries(data.extra)) {
+    if (k.startsWith("studylab.") && !["studylab.settings", "studylab.savedAt"].includes(k) && typeof v === "string") localStorage.setItem(k, v);
   }
 }
 
@@ -40,8 +36,6 @@ export async function autoBackup() {
   if (!isDesktop()) return;
   const call = (cmd, args) => window.__TAURI__.core.invoke(cmd, args); // Rust commands in src-tauri/src/lib.rs
   try {
-    const terms = await getAllTerms();
-    if (!terms.length) return; // nothing to save yet
     await call("data_write", { path: `${DIR}/studylab-${today()}.json`, text: await backupJson() });
     const files = (await call("data_list", { dir: DIR }))
       .filter((n) => /^studylab-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
@@ -55,8 +49,8 @@ export async function autoBackup() {
 
 export async function backupFolder() {
   if (!isDesktop()) return "";
-  const { path } = window.__TAURI__;
-  return path.join(await path.appDataDir(), DIR);
+  const base = await window.__TAURI__.core.invoke("data_dir");
+  return `${base}\\${DIR}`;
 }
 
 // Export button. Returns true if a file was saved.

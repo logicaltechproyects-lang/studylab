@@ -20,6 +20,8 @@ import { viewWeekly, weeklyDone } from "./weekly-view.js";
 import { loadDict, termOfTheDay, dictStats, findTerm as findDictEntry } from "./dictionary/index.js";
 import { loadMath, TOPICS as MATH_TOPICS } from "./math.js";
 import { SUBJECT_COLORS } from "./brain.js";
+import { THEMES, getTheme, setTheme, mountThemeSwitch } from "./theme.js";
+import { openVault } from "./vault.js";
 
 export const SUBJECTS = [
   "Programming", "Hardware & Software", "Tools", "Networks", "AI",
@@ -150,6 +152,9 @@ async function router() {
 }
 
 window.addEventListener("hashchange", router);
+mountThemeSwitch();
+// The Brain draws its colors in JavaScript, so it is redrawn when the theme changes.
+window.addEventListener("themechange", () => { if (location.hash.startsWith("#/brain")) router(); });
 
 // ---------- HOME ----------
 
@@ -954,6 +959,18 @@ async function viewSettings() {
     </form>
 
     <section class="card">
+      <h2>Colors</h2>
+      <p class="muted small">Pick the colors for the whole app. The button in the top-right corner switches between Day and Night in one click.</p>
+      <div class="theme-pick" id="themePick">
+        ${Object.entries(THEMES).map(([k, t]) => `
+          <button type="button" class="theme-opt ${getTheme() === k ? "on" : ""}" data-theme-opt="${k}">
+            <span class="sw">${t.swatch.map((c) => `<i style="background:${c}"></i>`).join("")}</span>
+            <b>${esc(t.name)}</b><small>${esc(t.note)}</small>
+          </button>`).join("")}
+      </div>
+    </section>
+
+    <section class="card">
       <h2>Language</h2>
       <p class="muted small">StudyLab is in English. Spanish help adds a short line in Spanish under explanations, lessons and dictionary terms.</p>
       <label class="switch"><input type="checkbox" id="esToggle" ${localStorage.getItem("studylab.es") === "1" ? "checked" : ""}> Show Spanish help</label>
@@ -1002,6 +1019,15 @@ async function viewSettings() {
       toast(err.message, "err");
     }
   };
+
+  document.getElementById("themePick").onclick = (e) => {
+    const b = e.target.closest("[data-theme-opt]");
+    if (!b) return;
+    setTheme(b.dataset.themeOpt);
+    document.querySelectorAll("[data-theme-opt]").forEach((x) => x.classList.toggle("on", x === b));
+  };
+  window.addEventListener("themechange", () =>
+    document.querySelectorAll("[data-theme-opt]").forEach((x) => x.classList.toggle("on", x.dataset.themeOpt === getTheme())));
 
   document.getElementById("esToggle").onchange = (e) => {
     localStorage.setItem("studylab.es", e.target.checked ? "1" : "0");
@@ -1060,10 +1086,13 @@ if (!isDesktop() && "serviceWorker" in navigator && location.protocol.startsWith
   navigator.serviceWorker.register("./sw.js").catch(() => {}); // offline mode is a bonus, not required
 }
 document.getElementById("nav").innerHTML = navHtml();
-document.body.classList.toggle("show-es", localStorage.getItem("studylab.es") === "1"); // Spanish help is off by default
 
-// First add the lessons you approved, then show the screen.
-loadContent().finally(() => {
+// First read your progress file (Documents\2-Apps\StudyLab-datos\progress.json), then add the lessons
+// you approved, then show the screen.
+openVault().then(() => {
+  document.body.classList.toggle("show-es", localStorage.getItem("studylab.es") === "1"); // Spanish help is off by default
+  setTheme(getTheme(), { quiet: true });
+}).then(() => loadContent()).finally(() => {
   router();
   autoBackup();
   refreshBrainFile(); // brain.md: a summary of what you know, for Claude

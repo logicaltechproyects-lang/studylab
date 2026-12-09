@@ -7,7 +7,9 @@ import { PATHS } from "../src/js/paths/index.js";
 import { validatePack, mergePack } from "../src/js/learn.js";
 
 // Also count lessons already approved in the app, so ids never repeat.
-const appData = join(process.env.APPDATA || "", "com.logicaltech.studylab", "content");
+// The app keeps its files in Documents\2-Apps\StudyLab-datos (see src-tauri/src/lib.rs).
+const docs = join(process.env.USERPROFILE || "", "Documents");
+const appData = join(existsSync(join(docs, "2-Apps")) ? join(docs, "2-Apps") : docs, "StudyLab-datos", "content");
 for (const dir of ["approved", "inbox"]) {
   const d = join(appData, dir);
   if (!existsSync(d)) continue;

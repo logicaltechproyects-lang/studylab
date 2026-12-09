@@ -65,7 +65,7 @@ La app también guarda un resumen en `contentrain.md` para que Claude sepa qué
 Todos los días a las 5:00 p. m. Claude prepara una lección nueva y tres propuestas (skill `studylab-lesson`,
 tarea programada "StudyLab: material diario"). Nada entra solo: en **Learn → New from Claude** puedes
 **probar** la lección, **aprobarla** o **rechazarla** con un motivo, y responder Sí o No a cada propuesta.
-Claude lee tus decisiones al día siguiente. Los archivos están en `%APPDATA%\com.logicaltech.studylab\content`.
+Claude lee tus decisiones al día siguiente. Los archivos están en `C:\Users\logic\Documents\2-Apps\StudyLab-datos\content`.
 Para revisar un archivo a mano: `node scripts/validate-pack.mjs <archivo.json>`.
 
 ## Inglés: cómo usarlo
@@ -93,7 +93,7 @@ Para revisar un archivo a mano: `node scripts/validate-pack.mjs <archivo.json>`.
 ## Tus datos
 - Se guardan dentro de la app, en tu PC (términos, tarjetas y progreso de lecciones).
 - **Respaldo automático:** cada día que abres la app se guarda una copia en
-  `%APPDATA%\com.logicaltech.studylab\backups` (se conservan las últimas 14).
+  `C:\Users\logic\Documents\2-Apps\StudyLab-datos\backups` (se conservan las últimas 14).
 - **Copia extra:** Settings → Export backup (por ejemplo, a Google Drive o una USB).
 
 ## IA (opcional)
