@@ -1135,6 +1135,13 @@ html[data-theme="night"] * {
 body.focus .theme-switch { top: auto; bottom: 8.5rem; }
 /* On a small window the button would cover the answers during a lesson, so it hides there. */
 @media (max-width: 760px), (max-height: 650px) { body.focus .theme-switch { display: none; } }
+/* Medium windows: the page content reaches the right edge, so it starts a little lower
+   and the button never covers a button of the page. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  body:not(.focus) main { padding-top: 3.6rem; }
+  .theme-switch { padding: .45rem; }          /* only the sun/moon icon, so it covers less */
+  .theme-switch span { display: none; }
+}
 .theme-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .7rem; margin-top: .6rem; }
 .theme-opt { display: flex; flex-direction: column; gap: .5rem; padding: .7rem; border-radius: 12px; cursor: pointer;
   border: 1px solid var(--line-2); background: var(--panel-2); color: var(--text); font: inherit; text-align: left; }
