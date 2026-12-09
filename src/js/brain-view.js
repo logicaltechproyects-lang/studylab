@@ -4,7 +4,7 @@
 import { PATHS } from "./paths/index.js";
 import { loadProgress } from "./learn.js";
 import { getAllTerms } from "./db.js";
-import { buildGraph, neighborMap, buildSummary, SUBJECT_COLORS } from "./brain.js";
+import { buildGraph, neighborMap, buildSummary, SUBJECT_COLORS, BRAIN_PALETTES } from "./brain.js";
 import { writeBrainFile } from "./content.js";
 import { esc, subnavHtml } from "./ui.js";
 
@@ -35,6 +35,8 @@ export async function viewBrain(app) {
   document.body.classList.add("brain-mode");
 
   const count = (t) => graph.nodes.filter((n) => n.type === t).length;
+  let paletteKey = localStorage.getItem("studylab.brainPalette") || "neon";
+  if (!BRAIN_PALETTES[paletteKey]) paletteKey = "neon";
   const subjects = [...new Set(graph.nodes.filter((n) => n.type === "subject").map((n) => n.name))];
 
   app.innerHTML = `
@@ -50,6 +52,7 @@ export async function viewBrain(app) {
         </div>
         <div class="brain-tools">
           <div class="row tight"><input id="bq" type="search" placeholder="Find a topic…" autocomplete="off">
+            <select id="pal" title="Color palette">${Object.entries(BRAIN_PALETTES).map(([k, p]) => `<option value="${k}" ${k === paletteKey ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
             <button class="btn small-btn" id="dim" title="Switch between 3D and a flat 2D map">2D</button></div>
           <div class="brain-filters">
             <button class="tag active" data-f="">All</button>
@@ -102,6 +105,13 @@ export async function viewBrain(app) {
     const v = parseInt(hex.slice(1), 16);
     return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`;
   };
+  // Paint every node with the chosen palette (by subject).
+  let pal = BRAIN_PALETTES[paletteKey];
+  const paint = () => {
+    for (const n of graph.nodes) n.color = pal.subjects[n.subject] || pal.subjects.Other;
+    app.querySelectorAll("[data-f] .dot").forEach((d) => { d.style.background = pal.subjects[d.parentElement.dataset.f] || pal.subjects.Other; });
+  };
+  paint();
   const nodeColor = (n) => {
     if (!lit(n)) return "rgba(90,100,115,0.18)";
     if (n.type === "term") return alpha(n.color, n.due ? 0.45 : 0.55 + n.mastery * 0.45);
@@ -120,17 +130,17 @@ export async function viewBrain(app) {
     .height(el.clientHeight)
     .graphData(graph)
     .nodeVal("val")
-    .nodeRelSize(3)
+    .nodeRelSize(1.7)
     .nodeOpacity(0.95)
     .nodeResolution(16)
     .nodeColor(nodeColor)
     .nodeLabel((n) => `<div class="brain-tip"><b>${esc(n.name)}</b><span>${TYPE_LABEL[n.type]}${n.text ? " · " + esc(n.text) : ""}</span></div>`)
-    .linkOpacity(0.45)
-    .linkColor((l) => (linkLit(l) ? (focus() ? "#3dfcb4" : "#7f93a8") : "#232c37"))
-    .linkWidth((l) => (focus() && linkLit(l) ? 0.6 : 0))
-    .linkDirectionalParticles((l) => (focus() && linkLit(l) ? 2 : 0))
-    .linkDirectionalParticleWidth(1.1)
-    .linkDirectionalParticleColor(() => "#3dfcb4")
+    .linkOpacity(0.8)
+    .linkColor((l) => (linkLit(l) ? (focus() ? pal.accent : pal.link) : "#263140"))
+    .linkWidth((l) => (focus() && linkLit(l) ? 0.9 : linkLit(l) ? 0.35 : 0.15)) // thin tubes: visible from any angle
+    .linkDirectionalParticles((l) => (focus() && linkLit(l) ? 3 : 0))
+    .linkDirectionalParticleWidth(1.2)
+    .linkDirectionalParticleColor(() => pal.accent)
     .cooldownTicks(160)
     .onNodeHover((n) => {
       el.style.cursor = n ? "pointer" : "grab";
@@ -181,6 +191,15 @@ export async function viewBrain(app) {
     spin = dims === 3 && spin;
     Graph.numDimensions(dims);
     setTimeout(() => Graph.zoomToFit(800, 70), 1200);
+  };
+
+  // Palette switch.
+  document.getElementById("pal").onchange = (e) => {
+    paletteKey = e.target.value;
+    pal = BRAIN_PALETTES[paletteKey];
+    localStorage.setItem("studylab.brainPalette", paletteKey);
+    paint();
+    refresh();
   };
 
   // Search and filters.

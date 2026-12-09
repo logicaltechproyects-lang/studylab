@@ -13,6 +13,29 @@ export const SUBJECT_COLORS = {
 };
 export const subjectColor = (s) => SUBJECT_COLORS[s] || SUBJECT_COLORS.Other;
 
+// Color palettes for the 3D Brain (chosen in the Brain toolbar, saved per computer).
+// Each one colors nodes by subject and has its own link and highlight colors.
+export const BRAIN_PALETTES = {
+  neon: { name: "Neon lab", note: "The original StudyLab colors: bright and high contrast.",
+    link: "#8fb3c9", accent: "#3dfcb4", subjects: { ...SUBJECT_COLORS } },
+  aurora: { name: "Aurora", note: "Soft pastel colors: calm, easy on the eyes for long sessions.",
+    link: "#a9b8d6", accent: "#f0abfc",
+    subjects: { "Programming": "#5eead4", "Hardware & Software": "#fdba74", "Tools": "#c4b5fd", "Networks": "#7dd3fc", "Security": "#fda4af",
+      "AI": "#f0abfc", "Math": "#fde68a", "English": "#93c5fd", "Economy": "#86efac", "Other": "#cbd5e1" } },
+  ocean: { name: "Deep ocean", note: "Blues and teals only, with warm links: the connections stand out most.",
+    link: "#f6c177", accent: "#ffd166",
+    subjects: { "Programming": "#22d3ee", "Hardware & Software": "#0ea5e9", "Tools": "#2dd4bf", "Networks": "#38bdf8", "Security": "#818cf8",
+      "AI": "#a5b4fc", "Math": "#67e8f9", "English": "#60a5fa", "Economy": "#5eead4", "Other": "#94a3b8" } },
+  sunset: { name: "Sunset", note: "Warm oranges, pinks and purples: energetic and very visible.",
+    link: "#c4a7e7", accent: "#ffb86b",
+    subjects: { "Programming": "#ff9e64", "Hardware & Software": "#f7768e", "Tools": "#bb9af7", "Networks": "#e0af68", "Security": "#ff5c8a",
+      "AI": "#f5a3d3", "Math": "#ffd166", "English": "#c792ea", "Economy": "#f6c177", "Other": "#a9b1d6" } },
+  clear: { name: "Colorblind-safe", note: "Okabe-Ito colors: every subject stays distinguishable for any kind of color vision.",
+    link: "#b8c4d0", accent: "#f0e442",
+    subjects: { "Programming": "#009e73", "Hardware & Software": "#e69f00", "Tools": "#cc79a7", "Networks": "#56b4e9", "Security": "#d55e00",
+      "AI": "#f0e442", "Math": "#ffffff", "English": "#0072b2", "Economy": "#7fd18b", "Other": "#999999" } },
+};
+
 // How well you know a term, from 0 (new) to 1 (solid). Based on the flashcard interval.
 export function mastery(card) {
   if (!card || !card.reps) return 0;
@@ -41,7 +64,7 @@ export function buildGraph({ paths, progress, terms, now = Date.now() }) {
   for (const t of terms || []) {
     if (!t?.term) continue;
     const subject = t.subject || "Other";
-    add({ id: `subject:${subject}`, type: "subject", name: subject, color: subjectColor(subject) });
+    add({ id: `subject:${subject}`, type: "subject", name: subject, color: subjectColor(subject), subject });
     const node = add({
       id: `term:${key(t.term)}`, type: "term", name: t.term, color: subjectColor(subject),
       subject, ref: `#/term/${t.id}`, text: t.translation || t.definition || "",
@@ -59,11 +82,12 @@ export function buildGraph({ paths, progress, terms, now = Date.now() }) {
     for (const unit of path.units || []) {
       const done = unit.lessons.filter((l) => progress?.done?.[l.id]);
       if (!done.length) continue;
-      add({ id: `path:${path.id}`, type: "path", name: path.title, color: path.color, ref: `#/path/${path.id}`, text: path.goal });
-      add({ id: `unit:${unit.id}`, type: "unit", name: unit.title, color: path.color, ref: `#/path/${path.id}`, text: unit.es });
+      const pathSubject = path.units[0]?.lessons[0]?.subject || "Other"; // a path takes the color of its main subject
+      add({ id: `path:${path.id}`, type: "path", name: path.title, color: path.color, subject: pathSubject, ref: `#/path/${path.id}`, text: path.goal });
+      add({ id: `unit:${unit.id}`, type: "unit", name: unit.title, color: path.color, subject: pathSubject, ref: `#/path/${path.id}`, text: unit.es });
       link(`path:${path.id}`, `unit:${unit.id}`, "unit");
       for (const l of done) {
-        add({ id: `lesson:${l.id}`, type: "lesson", name: l.title, color: path.color, ref: `#/lesson/${l.id}`, text: l.es, school: !!l.school });
+        add({ id: `lesson:${l.id}`, type: "lesson", name: l.title, color: path.color, subject: l.subject || pathSubject, ref: `#/lesson/${l.id}`, text: l.es, school: !!l.school });
         link(`unit:${unit.id}`, `lesson:${l.id}`, "lesson");
         for (const w of l.terms || []) if (byName.has(key(w.term))) link(`lesson:${l.id}`, byName.get(key(w.term)).node.id, "taught");
       }
@@ -71,8 +95,8 @@ export function buildGraph({ paths, progress, terms, now = Date.now() }) {
   }
 
   // Size: bigger = more connected (paths and subjects are always a bit bigger).
-  const base = { path: 9, subject: 7, unit: 5, lesson: 4, term: 2 };
-  for (const n of nodes.values()) n.val = base[n.type] + Math.min(10, n.degree * 0.8);
+  const base = { path: 6, subject: 4.5, unit: 3, lesson: 2.2, term: 1 };
+  for (const n of nodes.values()) n.val = base[n.type] + Math.min(4, n.degree * 0.35);
   return { nodes: [...nodes.values()], links };
 }
 
