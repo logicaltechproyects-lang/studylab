@@ -50,6 +50,10 @@ export async function viewPcLab(app) {
   const status = document.getElementById("pcstatus");
   const showPanel = (html) => {
     panel.hidden = false;
+    if (innerWidth > 760) { // start below the controls band, never on top of it
+      const top = app.querySelector(".pclab-top").offsetHeight + 12;
+      panel.style.top = `${top}px`; panel.style.maxHeight = `calc(100% - ${top + 12}px)`;
+    }
     panel.innerHTML = `<button class="icon close" id="pcclose" title="Close" aria-label="Close">✕</button>${html}`;
     document.getElementById("pcclose").onclick = () => { panel.hidden = true; select(null); };
   };
@@ -138,8 +142,8 @@ export async function viewPcLab(app) {
   const radius = size.length() / 2;
   controls.target.copy(center);
   const tall = camera.aspect < 1; // a phone held upright: step back so the whole PC fits
-  camera.position.copy(center).add(new THREE.Vector3(0.55, 0.3, 1).normalize().multiplyScalar(radius * (tall ? 5 : 3.3)));
-  if (!tall) controls.target.x -= radius * 0.12; // leave room for the title on the left
+  camera.position.copy(center).add(new THREE.Vector3(0.55, 0.3, 1).normalize().multiplyScalar(radius * (tall ? 5 : 2.6)));
+
   const home = { target: controls.target.clone(), pos: camera.position.clone() }; // where "Reset view" goes back to
   controls.minDistance = radius * 0.3; controls.maxDistance = radius * 6;
 
