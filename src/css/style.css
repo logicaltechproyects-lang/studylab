@@ -1220,3 +1220,8 @@ body.pclab-mode main > * { max-width: none; }
 .pc3d-msg { min-height: 1.5em; margin: .3rem 0; }
 .pc3d-keys summary { cursor: pointer; font-size: .85rem; color: var(--text-2); }
 .pc3d-keys .pc-list-btns { justify-content: flex-start; }
+
+/* PC Lab device switch: Desktop PC / Laptop */
+.pclab-tools .devices { padding: .2rem; border-radius: 999px; border: 1px solid var(--line-2); gap: .2rem; }
+.pclab-tools .devices .tag { text-decoration: none; border-color: transparent; }
+.pclab-tools .devices .tag.active { background: var(--text); color: var(--bg); }

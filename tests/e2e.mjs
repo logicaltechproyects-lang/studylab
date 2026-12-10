@@ -145,6 +145,10 @@ ok(!(await page.locator("#graph canvas").count()), "leaving Brain stops the 3D v
 await go("#/pclab");
 await page.waitForFunction(() => window.__pclab?.parts?.length, null, { timeout: 40000 }).catch(() => {});
 ok((await page.evaluate(() => window.__pclab?.parts?.length)) === 10, "PC Lab builds the whole PC (10 parts)");
+await page.evaluate(() => window.__pclab.openInside("cpu"));
+await page.waitForFunction(() => window.__pclab.inside()?.pieces >= 5, null, { timeout: 15000 }).catch(() => {});
+ok((await page.evaluate(() => window.__pclab.inside()?.pieces)) >= 5, "PC Lab: Look inside opens the processor in pieces");
+await page.evaluate(() => document.getElementById("backpc")?.click());
 await page.click('[data-mode="apart"]'); await page.click("#next");
 ok((await page.textContent("#pcpanel")).includes("Side panel"), "taking the PC apart starts with the glass panel");
 await page.click('[data-mode="build"]');
@@ -154,6 +158,16 @@ await page.click(".pc-list summary"); await page.click('[data-pid="gpu"]');
 ok((await page.textContent("#buildmsg")).includes("needs"), "Build: a part that cannot go in yet explains what it needs");
 await page.click('[data-pid="case"]');
 ok((await page.textContent("#buildmsg")).includes("1/10"), "Build: the parts list works with the keyboard/mouse (case goes in)");
+await go("#/pclab/laptop");
+await page.waitForFunction(() => window.__pclab?.parts?.includes("battery"), null, { timeout: 40000 }).catch(() => {});
+ok((await page.evaluate(() => window.__pclab?.parts?.length)) === 10, "PC Lab: the laptop has 10 parts");
+await page.click('[data-mode="ports"]');
+await page.click('[data-port="hdmi"]');
+ok((await page.textContent("#pcpanel")).includes("video and sound"), "Laptop: Ports explains HDMI");
+await page.click('[data-mode="how"]');
+ok((await page.textContent("#pcpanel")).includes("19.5 V"), "Laptop: How it works explains charging");
+await page.click('[data-mode="apart"]'); await page.click("#next"); await page.click("#next");
+ok((await page.textContent("#pcpanel")).includes("Battery"), "Laptop: the battery comes out second");
 await go("#/home");
 ok(!(await page.locator("#pc3d canvas").count()), "leaving PC Lab stops the 3D view");
 

@@ -648,3 +648,6 @@ export function buildPC() {
 
   return { root, parts, update: (dt) => updates.forEach((u) => u(dt)) };
 }
+
+// Shared helpers for the other model files (pclab-inside.js, pclab-laptop.js).
+export const H = { rng, canvasTex, rrect, rectPath, circlePath, extrude, fitTex, instances, drawPCB, rgbTexture, labelTex, MAT, kit, shadows, makeFan, bladeGeo };

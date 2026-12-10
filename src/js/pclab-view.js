@@ -1,8 +1,10 @@
 // pclab-view.js — #/pclab: take a real 3D computer apart and build it again. Click a part to learn what it is.
 // The computer is built 100% in code (pclab-models.js) with three.js (MIT, saved in src/vendor/three).
 
-import { PARTS, MY_LAPTOP, takeApartOrder, buildOrder, checkBuildStep } from "./pclab-parts.js";
+import { PARTS, NEEDS, MY_LAPTOP, takeApartOrder, buildOrder, checkBuildStep, LAPTOP_PARTS, LAPTOP_NEEDS, laptopTakeApartOrder, laptopBuildOrder, PORTS } from "./pclab-parts.js";
 import { esc, subnavHtml, toast } from "./ui.js";
+
+const INSIDE_IDS = ["ram", "gpu", "cpu", "ssd", "psu", "fans"]; // parts with a "Look inside" view (pclab-inside.js)
 
 export const CREDITS = [
   { what: "3D computer", who: "built in code for StudyLab (pclab-models.js)", url: "", license: "made for StudyLab" },
@@ -12,7 +14,11 @@ export const CREDITS = [
 // Turn **bold** into <b> and blank lines into paragraphs (same light markup as the lessons).
 const md = (s) => esc(s).split(/\n\s*\n/).map((p) => `<p>${p.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</p>`).join("");
 
-export async function viewPcLab(app) {
+export async function viewPcLab(app, device) {
+  const LAP = device === "laptop"; // #/pclab/laptop
+  const DEV = LAP
+    ? { list: LAPTOP_PARTS, apart: laptopTakeApartOrder, build: laptopBuildOrder, needs: LAPTOP_NEEDS, title: "Inside a laptop", noun: "laptop" }
+    : { list: PARTS, apart: takeApartOrder, build: buildOrder, needs: NEEDS, title: "Inside a computer", noun: "PC" };
   const token = (window.__pclabSeq = (window.__pclabSeq || 0) + 1); // a newer visit makes this one stop
   const alive = () => token === window.__pclabSeq && location.hash.startsWith("#/pclab") && document.getElementById("pc3d")?.isConnected;
   document.body.classList.add("pclab-mode");
@@ -23,15 +29,19 @@ export async function viewPcLab(app) {
         <div>
           ${subnavHtml("pclab")}
           <p class="eyebrow">PC Lab</p>
-          <h1>Inside a computer</h1>
+          <h1>${DEV.title}</h1>
           <p class="muted small" id="pchint">Drag to turn · scroll to zoom · click a part to learn what it is</p>
         </div>
         <div class="pclab-tools">
+          <div class="seg devices" aria-label="Device">
+            <a class="tag ${LAP ? "" : "active"}" href="#/pclab">Desktop PC</a><a class="tag ${LAP ? "active" : ""}" href="#/pclab/laptop">Laptop</a>
+          </div>
           <div class="seg" role="tablist" aria-label="PC Lab mode" id="modes">
             <button class="tag active" role="tab" aria-selected="true" data-mode="explore">Explore</button>
             <button class="tag" role="tab" aria-selected="false" data-mode="apart">Take apart</button>
             <button class="tag" role="tab" aria-selected="false" data-mode="exploded">Exploded view</button>
             <button class="tag" role="tab" aria-selected="false" data-mode="build">Build</button>
+            ${LAP ? `<button class="tag" role="tab" aria-selected="false" data-mode="ports">Ports</button><button class="tag" role="tab" aria-selected="false" data-mode="how">How it works</button>` : ""}
           </div>
           <div class="row tight" id="modebar" aria-live="polite"></div>
           <details class="pc-list"><summary>Parts list</summary><div class="pc-list-btns" id="partlist"></div></details>
@@ -76,6 +86,7 @@ export async function viewPcLab(app) {
     ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
     ({ RoomEnvironment } = await import("three/addons/environments/RoomEnvironment.js"));
     ({ buildPC } = await import("./pclab-models.js"));
+    if (LAP) ({ buildLaptop: buildPC } = await import("./pclab-laptop.js"));
   } catch (err) {
     status.innerHTML = `<p class="muted">Could not load the 3D engine: ${esc(err.message)}</p>`;
     return;
@@ -134,6 +145,7 @@ export async function viewPcLab(app) {
   status.remove();
   const model = pc.root;
   scene.add(model);
+  if (pc.extras) scene.add(pc.extras); // laptop: charger and router for "How it works"
 
   // Fit the camera to the model (front-right, a bit from above, glass side facing you).
   const box = new THREE.Box3().setFromObject(model);
@@ -150,7 +162,7 @@ export async function viewPcLab(app) {
   // One group per part. Each mesh gets its own material copy, so only the chosen part glows.
   const groups = new Map();
   for (const obj of pc.parts) {
-    const part = PARTS.find((p) => p.id === obj.userData.id);
+    const part = DEV.list.find((p) => p.id === obj.userData.id);
     if (!part) continue;
     const meshes = [];
     obj.traverse((o) => {
@@ -245,20 +257,146 @@ export async function viewPcLab(app) {
     if (mode !== "build") flyTo(id);
     const p = groups.get(id).part;
     showPanel(`
-      <span class="eyebrow">${mode === "build" ? "Part" : out.has(id) ? "Taken out" : "In the PC"}</span>
+      <span class="eyebrow">${mode === "build" ? "Part" : out.has(id) ? "Taken out" : `In the ${DEV.noun}`}</span>
       <h2>${esc(p.name)}</h2><p class="muted" lang="es">${esc(p.es)}</p>
       ${md(p.what)}
       <h3>How it connects</h3>${md(p.connects)}
       <div class="pc-mine"><b>Your laptop</b>${md(p.laptop)}</div>
-      ${p.term ? `<a class="btn" href="#/dict/${esc(p.term)}">Open "${esc(p.term.toUpperCase())}" in the dictionary</a>` : ""}`);
+      <div class="row tight">${!LAP && INSIDE_IDS.includes(id) ? `<button class="btn primary" id="lookin">Look inside</button>` : ""}
+      ${p.term ? `<a class="btn" href="#/dict/${esc(p.term)}">Open "${esc(p.term.toUpperCase())}" in the dictionary</a>` : ""}</div>`);
+    document.getElementById("lookin")?.addEventListener("click", () => openInside(id));
   }
 
   // ---------- modes ----------
   const modebar = document.getElementById("modebar");
   const hint = document.getElementById("pchint");
-  const available = () => takeApartOrder().filter((p) => groups.has(p.id));
+  const available = () => DEV.apart().filter((p) => groups.has(p.id));
   const placed = [];
+  // ---------- look inside one part ----------
+  let inside = null; // { id, m, amount, target, meshes, cam }
+  async function openInside(id) {
+    const { INSIDE } = await import("./pclab-inside.js");
+    if (!alive()) return;
+    closeInside(false);
+    const def = INSIDE[id];
+    const m = def.build();
+    const meshes = [];
+    m.root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    for (const p of m.parts) p.position.copy(p.userData.rest).addScaledVector(p.userData.dir, 0.85);
+    const b = new THREE.Box3().setFromObject(m.root), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
+    for (const p of m.parts) p.position.copy(p.userData.rest);
+    inside = { id, m, amount: 0, target: 0.85, meshes, cam: { target: controls.target.clone(), pos: camera.position.clone() }, min: controls.minDistance };
+    model.visible = false; labelBox.hidden = true;
+    scene.add(m.root);
+    controls.minDistance = r * 0.3;
+    const dirV = new THREE.Vector3(0.6, 0.55, 1).normalize(), dist = r * (camera.aspect < 1 ? 4.2 : 2.6);
+    const shift = camera.aspect < 1 ? new THREE.Vector3() : new THREE.Vector3().crossVectors(dirV, camera.up).normalize().multiplyScalar(-dist * 0.2); // the panel is on the right
+    const tgt = c.clone().add(shift);
+    fly = { target: tgt, pos: tgt.clone().addScaledVector(dirV, dist) };
+    hint.textContent = "Click a piece to learn what it does. Use the slider to open and close it.";
+    modebar.innerHTML = `<b class="small">${esc(def.title)}</b><label class="small muted">Closed</label><input type="range" id="openamt" min="0" max="100" value="85"><label class="small muted">Open</label><button class="btn small-btn" id="backpc">← Back to the PC</button>`;
+    document.getElementById("openamt").oninput = (e) => (inside.target = e.target.value / 100);
+    document.getElementById("backpc").onclick = () => closeInside(true);
+    showPanel(`<span class="eyebrow">Look inside</span><h2>${esc(def.title)}</h2>
+      <p>This is the <b>${esc(groups.get(id).part.name)}</b> opened up, piece by piece. Click any piece to see what it does.</p>
+      <ul class="pc-specs">${m.parts.map((p, k) => `<li><button class="tag" data-sub="${k}">${esc(p.userData.part)}</button></li>`).join("")}</ul>`);
+    panel.querySelectorAll("[data-sub]").forEach((bt) => (bt.onclick = () => showSub(m.parts[+bt.dataset.sub])));
+  }
+  function showSub(p) {
+    showPanel(`<span class="eyebrow">${esc(DEF_TITLE())}</span><h2>${esc(p.userData.part)}</h2><p class="muted" lang="es">${esc(p.userData.es || "")}</p>${md(p.userData.info || "")}
+      <button class="btn" id="sublist">All the pieces</button>`);
+    document.getElementById("sublist").onclick = () => openInsideList();
+  }
+  const DEF_TITLE = () => (inside ? modebar.querySelector("b")?.textContent || "Look inside" : "Look inside");
+  function openInsideList() {
+    if (!inside) return;
+    const m = inside.m;
+    showPanel(`<span class="eyebrow">Look inside</span><h2>${esc(DEF_TITLE())}</h2>
+      <ul class="pc-specs">${m.parts.map((p, k) => `<li><button class="tag" data-sub="${k}">${esc(p.userData.part)}</button></li>`).join("")}</ul>`);
+    panel.querySelectorAll("[data-sub]").forEach((bt) => (bt.onclick = () => showSub(m.parts[+bt.dataset.sub])));
+  }
+  function closeInside(back) {
+    if (!inside) return;
+    const seen = new Set();
+    inside.m.root.traverse((o) => {
+      if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+      for (const mt of [].concat(o.material || [])) if (!seen.has(mt)) { seen.add(mt); mt.map?.dispose(); }
+    });
+    scene.remove(inside.m.root);
+    model.visible = true;
+    controls.minDistance = inside.min;
+    if (back) { fly = { target: inside.cam.target, pos: inside.cam.pos }; const id = inside.id; inside = null; setMode(mode); select(id); }
+    inside = null;
+  }
+  const pickInside = (e) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    let o = ray.intersectObjects(inside.meshes, false)[0]?.object;
+    while (o && !o.userData.dir) o = o.parent;
+    return o || null;
+  };
+
+  // ---------- laptop: ports and "how it works" ----------
+  let portOn = null;
+  const look = (target, pos) => { // fly there, with the subject a bit left of center (the panel is on the right)
+    const t = target.clone(), p = pos.clone();
+    if (camera.aspect >= 1) {
+      const dir = p.clone().sub(t), right = new THREE.Vector3().crossVectors(dir, camera.up).normalize().multiplyScalar(-dir.length() * 0.2);
+      t.add(right); p.add(right);
+    }
+    fly = { target: t, pos: p, time: 0 };
+  };
+  function setPortGlow(pt, on, strong = false) {
+    accent.set(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3dfcb4");
+    for (const mat of [].concat(pt.material)) if (mat.emissive) { mat.emissive.copy(on ? accent : black); mat.emissiveIntensity = on ? (strong ? 1.6 : 0.5) : 1; }
+  }
+  function showPortList() {
+    showPanel(`<span class="eyebrow">Ports</span><h2>Ports and connectors</h2>
+      <p>The holes on the sides are <b>connectors soldered to the motherboard</b>. Each one has a job.</p>
+      <ul class="pc-specs">${PORTS.map((p) => `<li><button class="tag" data-port="${p.id}">${esc(p.name)}</button><span>${esc(p.side)}</span></li>`).join("")}</ul>`);
+    panel.querySelectorAll("[data-port]").forEach((b) => (b.onclick = () => showPort(b.dataset.port)));
+  }
+  function showPort(id) {
+    const info = PORTS.find((p) => p.id === id), mesh = pc.ports.find((m) => m.userData.port === id);
+    if (!info || !mesh) return;
+    if (portOn) setPortGlow(portOn, true);
+    portOn = mesh; setPortGlow(mesh, true, true);
+    const at = mesh.getWorldPosition(new THREE.Vector3());
+    const side = at.x > 0 ? 1 : -1;
+    look(at, at.clone().add(new THREE.Vector3(side * 230, 90, 150)));
+    showPanel(`<span class="eyebrow">Port · ${esc(info.side)}</span><h2>${esc(info.name)}</h2><p class="muted" lang="es">${esc(info.es)}</p>${md(info.what)}
+      <div class="pc-mine"><b>Tip</b><p>${esc(info.tip)}</p></div><button class="btn" id="allports">All the ports</button>`);
+    document.getElementById("allports").onclick = showPortList;
+  }
+  function showHow(kind) {
+    pc.setDemo?.(kind);
+    app.querySelectorAll("#howcharge, #howwifi").forEach((b) => b.classList.toggle("primary", b.id === (kind === "charge" ? "howcharge" : "howwifi")));
+    if (kind === "charge") {
+      look(new THREE.Vector3(150, 10, -40), new THREE.Vector3(560, 360, 520));
+      hint.textContent = "Charging: yellow dots = energy going from the wall, through the charger, into the battery.";
+      showPanel(`<span class="eyebrow">How it works</span><h2>How a laptop charges</h2>
+        <p><b>1. The wall</b> gives <b>AC</b> power (it changes direction 60 times per second) at 120 V.</p>
+        <p><b>2. The charger</b> (the brick) turns it into <b>DC</b> — steady power at <b>19.5 V</b>. That's why it gets warm.</p>
+        <p><b>3. The charger port</b> sends it to the <b>motherboard</b>. A charging chip there decides: power the laptop, fill the battery, or both.</p>
+        <p><b>4. The battery</b> fills fast up to about 80 %, then slower to protect it. Watch the % on the screen.</p>
+        <div class="pc-mine"><b>Good habits</b><p>Heat is the battery's enemy: don't charge it on a bed or pillow. Keeping it between 20 % and 80 % makes it last longer.</p></div>`);
+    } else {
+      look(new THREE.Vector3(-190, 70, -110), new THREE.Vector3(250, 520, 820));
+      hint.textContent = "Internet: green rings = radio waves from the router; green dots = data going down the antenna wires to the Wi-Fi card.";
+      showPanel(`<span class="eyebrow">How it works</span><h2>How the laptop gets internet</h2>
+        <p><b>1. The router</b> gets internet from your provider's cable or fiber and sends it out as <b>radio waves</b> (Wi-Fi).</p>
+        <p><b>2. The antennas</b> hidden at the top of the screen catch the waves. The top is the highest point, so the signal is best there.</p>
+        <p><b>3. Two thin wires</b> carry the signal down through the hinge to the <b>Wi-Fi card</b>.</p>
+        <p><b>4. The Wi-Fi card</b> turns waves into data (0s and 1s) and passes them to the CPU. Sending works the same way, backwards.</p>
+        <div class="pc-mine"><b>Try it</b><p>Walls and distance weaken Wi-Fi. <b>5 GHz</b> is faster but reaches less than <b>2.4 GHz</b>. For the best connection, use the <b>Ethernet</b> port.</p></div>`);
+    }
+  }
+
   function setMode(m) {
+    if (inside) closeInside(false);
+    pc.setDemo?.(null);
+    if (pc.ports) { for (const pt of pc.ports) setPortGlow(pt, false); portOn = null; }
     mode = m;
     app.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("active", b.dataset.mode === m); b.setAttribute("aria-selected", b.dataset.mode === m); });
     out.clear(); placed.length = 0;
@@ -273,42 +411,55 @@ export async function viewPcLab(app) {
       const boom = document.getElementById("boom");
       const apply = () => { for (const g of groups.values()) g.target = boom.value / 100; };
       boom.oninput = apply; apply();
+      if (LAP) fly = { target: home.target.clone().add(new THREE.Vector3(0, -20, 0)), pos: home.target.clone().add(home.pos.clone().sub(home.target).multiplyScalar(1.45)), time: 0 };
       hint.textContent = "Move the slider to separate every part at once.";
     } else if (m === "apart") {
       modebar.innerHTML = `<button class="btn primary small-btn" id="next">Take out next part</button><button class="btn small-btn" id="reset">Put all back</button>`;
       document.getElementById("next").onclick = () => {
         const p = available().find((x) => !out.has(x.id));
-        if (!p) return toast("The PC is fully apart. Try Build mode!");
+        if (!p) return toast(`The ${DEV.noun} is fully apart. Try Build mode!`);
         out.add(p.id); groups.get(p.id).target = 1; select(p.id);
       };
       document.getElementById("reset").onclick = () => setMode("apart");
-      hint.textContent = "First: shut down, switch off and unplug the PSU, hold power 5 s, touch the metal case (static). Then parts come out in a technician's order.";
+      hint.textContent = LAP ? "First: shut down, unplug the charger, close the lid and turn it over. Inside, disconnect the battery before anything else. Parts come out in HP's official order."
+        : "First: shut down, switch off and unplug the PSU, hold power 5 s, touch the metal case (static). Then parts come out in a technician's order.";
     } else if (m === "build") {
       for (const p of available()) { out.add(p.id); groups.get(p.id).target = 1; groups.get(p.id).ghost.visible = true; }
       ghostMat.color.set(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3dfcb4");
       modebar.innerHTML = `<span class="small muted" id="buildmsg">Click the part that goes in first.</span>`;
-      hint.textContent = "Build the PC: click a part (or use the Parts list) when it can go in. Wrong moment? You get a hint.";
+      hint.textContent = `Build the ${DEV.noun}: click a part (or use the Parts list) when it can go in. Wrong moment? You get a hint.`;
+    } else if (m === "ports") {
+      for (const pt of pc.ports) setPortGlow(pt, true);
+      modebar.innerHTML = `<span class="small muted">${PORTS.length} ports: click one on the laptop or in the list.</span>`;
+      hint.textContent = "Every glowing spot is a port. Click one to see what plugs in there.";
+      showPortList();
+      look(new THREE.Vector3(60, 10, -10), new THREE.Vector3(560, 220, 330));
+    } else if (m === "how") {
+      modebar.innerHTML = `<button class="btn primary small-btn" id="howcharge">Charging</button><button class="btn small-btn" id="howwifi">Internet (Wi-Fi)</button>`;
+      document.getElementById("howcharge").onclick = () => showHow("charge");
+      document.getElementById("howwifi").onclick = () => showHow("wifi");
+      showHow("charge");
     }
   }
   app.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { select(null); panel.hidden = true; setMode(b.dataset.mode); }));
 
   let mistakes = 0;
   function tryPlace(id) {
-    const order = buildOrder().filter((p) => groups.has(p.id)).map((p) => p.id);
-    const r = checkBuildStep(placed, id, order);
+    const order = DEV.build().filter((p) => groups.has(p.id)).map((p) => p.id);
+    const r = checkBuildStep(placed, id, order, DEV.list, DEV.needs);
     const msg = document.getElementById("buildmsg");
     if (!r.ok) {
       mistakes++;
       if (mistakes >= 3) { // after 3 mistakes, show a part that can go in now
-        const ok = order.find((x) => !placed.includes(x) && checkBuildStep(placed, x, order).ok);
+        const ok = order.find((x) => !placed.includes(x) && checkBuildStep(placed, x, order, DEV.list, DEV.needs).ok);
         if (ok) { setGlow(ok, true); setTimeout(() => ok !== selected && setGlow(ok, false), 1800); }
       }
       if (msg) msg.textContent = r.why; toast(r.why); return;
     }
     mistakes = 0;
     placed.push(id); out.delete(id); groups.get(id).target = 0; groups.get(id).ghost.visible = false;
-    if (msg) msg.textContent = placed.length === order.length ? "Done! You built the whole PC." : `${placed.length}/${order.length} parts in. Next one?`;
-    if (placed.length === order.length) toast("You built the whole PC!");
+    if (msg) msg.textContent = placed.length === order.length ? `Done! You built the whole ${DEV.noun}.` : `${placed.length}/${order.length} parts in. Next one?`;
+    if (placed.length === order.length) toast(`You built the whole ${DEV.noun}!`);
   }
 
   // ---------- picking ----------
@@ -325,6 +476,14 @@ export async function viewPcLab(app) {
   const onUp = (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; // it was a drag, not a click
     const id = pick(e);
+    if (inside) { const sp = pickInside(e); if (sp) showSub(sp); return; }
+    if (mode === "ports") {
+      ray.setFromCamera(ptr, camera);
+      const hit = ray.intersectObjects(pc.ports, false)[0]?.object;
+      if (hit) showPort(hit.userData.port);
+      return;
+    }
+    if (mode === "how") return;
     if (id) handlePart(id); else { select(null); panel.hidden = true; }
   };
   let lastMove = null;
@@ -345,7 +504,7 @@ export async function viewPcLab(app) {
 
   // Parts list: the same actions with Tab/Enter, for keyboard and screen readers.
   const handlePart = (id) => { if (mode === "build" && out.has(id)) tryPlace(id); select(id); };
-  document.getElementById("partlist").innerHTML = takeApartOrder().filter((p) => groups.has(p.id))
+  document.getElementById("partlist").innerHTML = DEV.apart().filter((p) => groups.has(p.id))
     .map((p) => `<button class="tag" data-pid="${p.id}">${esc(p.name)}</button>`).join("");
   app.querySelectorAll("[data-pid]").forEach((b) => (b.onclick = () => handlePart(b.dataset.pid)));
 
@@ -368,13 +527,24 @@ export async function viewPcLab(app) {
     const raw = clock.getDelta(), dt = Math.min(raw, 0.05);
     // weak GPU (like an Intel UHD 620)? after ~60 slow frames, draw fewer pixels
     if (raw > 0.028) { if (++slow === 60 && renderer.getPixelRatio() > 1) renderer.setPixelRatio(1); } else slow = Math.max(0, slow - 1);
-    if (lastMove) { hover(lastMove); lastMove = null; }
+    if (lastMove) {
+      if (inside) renderer.domElement.style.cursor = pickInside(lastMove) ? "pointer" : "grab"; // the hidden PC can't be hovered
+      else if (mode !== "ports" && mode !== "how") hover(lastMove); // in those modes the parts don't light up
+      lastMove = null;
+    }
     for (const g of groups.values()) {
       if (Math.abs(g.amount - g.target) < 0.001) { if (g.amount !== g.target) { g.amount = g.target; g.obj.position.copy(g.obj.userData.rest).addScaledVector(g.obj.userData.dir, g.amount); } continue; }
       g.amount += (g.target - g.amount) * (1 - Math.exp(-raw * 6)); // smooth slide, same speed on any PC
       g.obj.position.copy(g.obj.userData.rest).addScaledVector(g.obj.userData.dir, g.amount);
     }
     if (!still) pc.update(dt); // fans spin, RGB lights move
+    if (inside) {
+      if (Math.abs(inside.amount - inside.target) > 0.001) {
+        inside.amount += (inside.target - inside.amount) * (1 - Math.exp(-raw * 5));
+        for (const p of inside.m.parts) p.position.copy(p.userData.rest).addScaledVector(p.userData.dir, inside.amount);
+      }
+      if (!still) inside.m.update(dt);
+    }
     if (fly) { // smooth camera flight
       const k = still ? 1 : 1 - Math.exp(-raw * 5); // same speed on a fast or a slow PC
       controls.target.lerp(fly.target, k); camera.position.lerp(fly.pos, k);
@@ -383,7 +553,7 @@ export async function viewPcLab(app) {
     }
     controls.update();
     // labels follow their part on screen (only in the exploded view, once the parts are apart)
-    const labelsOn = showLabels && [...groups.values()].some((g) => g.amount > 0.25);
+    const labelsOn = showLabels && !inside && [...groups.values()].some((g) => g.amount > 0.25);
     labelBox.hidden = !labelsOn;
     if (labelsOn) {
       const w = el.clientWidth, h = el.clientHeight;
@@ -399,5 +569,5 @@ export async function viewPcLab(app) {
   };
   setMode("explore");
   loop();
-  window.__pclab = { parts: [...groups.keys()], select, setMode, tryPlace, ghosts: () => [...groups.values()].filter((g) => g.ghost.visible).length, view: () => ({ dist: Math.round(camera.position.distanceTo(controls.target)), radius: Math.round(radius), flying: !!fly }), labels: () => !labelBox.hidden, dimmed: () => saved.size }; // used by the tests
+  window.__pclab = { parts: [...groups.keys()], select, setMode, tryPlace, openInside, inside: () => inside && { id: inside.id, pieces: inside.m.parts.length }, ghosts: () => [...groups.values()].filter((g) => g.ghost.visible).length, view: () => ({ dist: Math.round(camera.position.distanceTo(controls.target)), radius: Math.round(radius), flying: !!fly }), labels: () => !labelBox.hidden, dimmed: () => saved.size }; // used by the tests
 }

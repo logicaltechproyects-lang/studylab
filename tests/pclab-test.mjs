@@ -29,5 +29,16 @@ for (const p of buildOrder()) g.tryPlace(p.id);
 ok(g.done && g.placed.length === 10, "build game: the whole PC can be built");
 ok(!g.tryPlace("case").ok, "build game: a part cannot go in twice");
 
+// laptop
+const L = await import("../src/js/pclab-parts.js");
+const lo = L.laptopBuildOrder().map((p) => p.id), lp = [];
+let lok = true; for (const id of lo) { if (!L.checkBuildStep(lp, id, lo, L.LAPTOP_PARTS, L.LAPTOP_NEEDS).ok) lok = false; lp.push(id); }
+ok(lok && lo.length === 10, "laptop: the reverse of HP's order builds it");
+ok(!L.checkBuildStep(["deck"], "bottom", lo, L.LAPTOP_PARTS, L.LAPTOP_NEEDS).ok, "laptop: the bottom cover goes on last");
+ok(!L.checkBuildStep(["deck"], "ram", lo, L.LAPTOP_PARTS, L.LAPTOP_NEEDS).ok, "laptop: RAM needs the motherboard");
+ok(L.laptopTakeApartOrder()[1].id === "battery", "laptop: the battery comes out right after the cover");
+ok(L.PORTS.length >= 8 && L.PORTS.every((p) => p.name && p.what && p.tip && p.es), "every port is explained");
+ok(L.LAPTOP_PARTS.every((p) => p.what && p.connects && p.laptop), "every laptop part is explained");
+
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");
 process.exit(fails ? 1 : 0);

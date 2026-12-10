@@ -107,11 +107,90 @@ export const NEEDS = {
 
 // Practice: can `partId` go in now, given the parts already placed? `order` = the parts this PC has.
 // Returns { ok, why } — why explains the mistake (the app's lessons always explain errors).
-export function checkBuildStep(placed, partId, order = buildOrder().map((p) => p.id)) {
-  const missing = (NEEDS[partId] || []).filter((id) => order.includes(id) && !placed.includes(id));
+export function checkBuildStep(placed, partId, order = buildOrder().map((p) => p.id), list = PARTS, needs = NEEDS) {
+  const missing = (needs[partId] || []).filter((id) => order.includes(id) && !placed.includes(id));
   if (!missing.length) return { ok: true, why: "" };
-  const name = (id) => PARTS.find((p) => p.id === id)?.name || id;
-  const first = PARTS.find((p) => p.id === missing[0]);
+  const name = (id) => list.find((p) => p.id === id)?.name || id;
+  const first = list.find((p) => p.id === missing[0]);
   const tip = (first?.connects || "").replace(/\*\*/g, ""); // plain text: it is shown in toasts too
   return { ok: false, why: `Not yet: the ${name(partId)} needs the ${missing.map(name).join(" and the ")} first. ${tip}`.trim() };
 }
+
+
+// =====================================================================
+// LAPTOP — the same kind of laptop as the student's (14-inch business laptop).
+// `laptop` here = what the student's own HP EliteBook 840 G5 has.
+// =====================================================================
+export const LAPTOP_PARTS = [
+  { id: "bottom", name: "Bottom cover", es: "Tapa inferior", order: 1, term: null,
+    what: "The metal plate under the laptop. It has the **vents** where cool air comes in and the rubber feet that keep it off the table.\n\nOn most laptops it's the only thing you open to upgrade RAM or the SSD.",
+    connects: "Held by screws underneath (they stay in the cover so you don't lose them), then clips around the edges.",
+    laptop: "Your 840 G5: captive screws (they stay in the cover). Use a plastic tool, never a metal knife, to release the clips." },
+  { id: "battery", name: "Battery", es: "Batería", order: 2, term: "battery",
+    what: "A **lithium-ion** pack with 3 cells. It stores energy as chemistry and gives it back as electricity when you unplug the charger.\n\n**Wh** (watt-hours) says how much it holds: more Wh = more hours away from the wall.",
+    connects: "A flat cable to the motherboard. **Disconnect it first**, before touching anything else: then nothing inside has power.",
+    laptop: "Your 840 G5: 3 cells, 50 Wh. A swollen battery is dangerous: if the bottom cover bulges, stop using it." },
+  { id: "ssd", name: "M.2 SSD", es: "Disco SSD M.2", order: 3, term: "ssd",
+    what: "Where Windows and your files live. No moving parts, so it is fast and survives bumps.",
+    connects: "Slides into an **M.2 slot** at an angle, then one small screw holds it flat.",
+    laptop: "Your 840 G5: 480 GB **SATA** M.2 (about 550 MB/s). The slot also takes **NVMe** drives (up to ~3500 MB/s here): a cheap, big upgrade." },
+  { id: "ram", name: "Memory (SO-DIMM)", es: "Memoria RAM (SO-DIMM)", order: 4, term: "ram",
+    what: "Laptop RAM is a shorter stick called **SO-DIMM** (69.6 mm instead of 133 mm). It lies flat to save space.",
+    connects: "Push it in at an angle, then press down until the **two side clips** click. To remove it, open the clips and it pops up.",
+    laptop: "Your 840 G5: 2 slots, **8 GB + 4 GB = 12 GB** DDR4-2400. Two equal sticks (8 + 8) would run faster in dual-channel." },
+  { id: "wifi", name: "Wi-Fi card", es: "Tarjeta Wi-Fi", order: 5, term: "wi-fi",
+    what: "A tiny M.2 card (22 × 30 mm) that talks to your router by radio. It also does **Bluetooth**.",
+    connects: "M.2 slot with one screw, plus **two antenna wires** that run up to the top of the screen, where the signal is best.",
+    laptop: "Your 840 G5: Intel Wireless-AC 8265 (Wi-Fi 5 + Bluetooth 4.2)." },
+  { id: "cooling", name: "Cooler (fan and heat pipe)", es: "Enfriamiento (ventilador y tubo de calor)", order: 6, term: null,
+    what: "A copper plate sits on the CPU. A **heat pipe** carries the heat to thin aluminum fins, and a small **blower fan** pushes it out of the side vent.\n\nDust on those fins is the #1 reason a laptop gets hot and slow.",
+    connects: "Screwed over the CPU with **thermal paste** in between. The fan has a small cable to the motherboard.",
+    laptop: "Your 840 G5: one fan and one heat pipe — enough for its 15 W processor." },
+  { id: "speakers", name: "Speakers", es: "Bocinas", order: 7, term: null,
+    what: "Two small speakers near the front. The sound comes out through the tiny holes beside the keyboard.",
+    connects: "One thin cable to the motherboard.",
+    laptop: "Your 840 G5: stereo speakers tuned by Bang & Olufsen." },
+  { id: "board", name: "Motherboard (CPU on it)", es: "Tarjeta madre (con el CPU)", order: 8, term: "motherboard",
+    what: "The main board. In a laptop the **CPU is soldered on it** (it can't be changed), and the **ports** are on its edges: when you plug in a USB, you touch the motherboard.",
+    connects: "Many screws and cables: battery, screen, keyboard, fan, speakers. It comes out last.",
+    laptop: "Your 840 G5: board 83B2 with an **Intel Core i5-8250U** (4 cores, 15 W) and **UHD Graphics 620** inside the same chip." },
+  { id: "display", name: "Display (screen)", es: "Pantalla", order: 9, term: null,
+    what: "The lid holds the **screen panel**, the **webcam** and — hidden at the top — the two **Wi-Fi antennas**. Two hinges let it open.",
+    connects: "Two hinges screwed to the base and one video cable (eDP) to the motherboard.",
+    laptop: "Your 840 G5: 14-inch Full HD (1920 × 1080) screen." },
+  { id: "deck", name: "Top cover and keyboard", es: "Cubierta superior y teclado", order: 10, term: null,
+    what: "The top half of the body: palm rest, **touchpad**, keyboard and the side walls with the port holes. Everything else is mounted on it.",
+    connects: "It is the base: all the other parts screw into it.",
+    laptop: "Your 840 G5: aluminum body, backlit keyboard and a pointing stick in the middle of the keys." },
+];
+export const laptopTakeApartOrder = () => [...LAPTOP_PARTS].sort((a, b) => a.order - b.order);
+export const laptopBuildOrder = () => laptopTakeApartOrder().reverse();
+export const LAPTOP_NEEDS = {
+  deck: [], display: ["deck"], board: ["deck"], speakers: ["deck"],
+  cooling: ["board"], wifi: ["board"], ram: ["board"], ssd: ["board"], battery: ["board"],
+  bottom: ["battery", "ram", "ssd", "wifi", "cooling", "speakers", "display"],
+};
+
+// Every port of the laptop, as in the student's 840 G5. `side`: where it is.
+export const PORTS = [
+  { id: "power", name: "Charger port", es: "Entrada del cargador", side: "Right, back",
+    what: "The round connector for the original charger. The charger turns the wall's **AC** into **19.5 V DC** and the laptop uses it to run and to fill the battery.", tip: "Use a charger with the same voltage and enough watts (65 W here)." },
+  { id: "usbc", name: "USB-C (Thunderbolt 3)", es: "USB-C (Thunderbolt 3)", side: "Right",
+    what: "The small oval port that fits **both ways**. This one does everything: data up to **40 Gb/s**, a second **monitor**, and it can also **charge** the laptop with a USB-C charger.", tip: "Look for the lightning-bolt icon: that means Thunderbolt." },
+  { id: "hdmi", name: "HDMI", es: "HDMI", side: "Right",
+    what: "Sends **video and sound** to a TV, monitor or projector. Perfect for school presentations.", tip: "Windows key + P chooses: duplicate the screen or extend it." },
+  { id: "usba", name: "USB-A (USB 3.1)", es: "USB-A", side: "Right",
+    what: "The classic rectangular USB, for mice, keyboards and flash drives. The **blue** tongue means USB 3 (5 Gb/s), about 10 times faster than old USB 2.", tip: "It only goes in one way: if it doesn't fit, turn it over." },
+  { id: "rj45", name: "Ethernet (RJ-45)", es: "Red por cable (RJ-45)", side: "Right",
+    what: "The network cable port. Wired internet is the most **stable**: no drops, lower ping. Its jaw opens to fit the big plug.", tip: "On a slow Wi-Fi day, a cable to the router fixes most problems." },
+  { id: "dock", name: "Docking connector", es: "Conector de base", side: "Right",
+    what: "A wide connector for an office **dock**: one click connects monitors, keyboard, network and power at once.", tip: "Business laptops have it; most home laptops don't." },
+  { id: "audio", name: "Headphone / mic jack", es: "Audífonos / micrófono", side: "Right, front",
+    what: "A **3.5 mm** jack for wired headphones. It's a combo: it carries the microphone too.", tip: "Wired headphones have zero delay — good for music practice and games." },
+  { id: "lock", name: "Security lock slot", es: "Ranura de seguridad", side: "Left, back",
+    what: "A small slot for a **steel cable lock**, so nobody can walk away with the laptop in a library or office.", tip: "It's for theft — it doesn't lock any data." },
+  { id: "usba2", name: "USB-A (charging)", es: "USB-A (carga)", side: "Left",
+    what: "Another USB 3.1 port. This one can **charge your phone** even when the laptop is asleep.", tip: "Look for the small battery icon next to it." },
+  { id: "smartcard", name: "Smart card reader", es: "Lector de tarjeta inteligente", side: "Left, front",
+    what: "Reads ID cards with a chip, used by companies and governments to **log in** securely.", tip: "Not for SD memory cards: those are a different, thinner slot." },
+];
