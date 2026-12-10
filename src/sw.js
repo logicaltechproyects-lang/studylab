@@ -1,7 +1,7 @@
 // sw.js — Service Worker: saves the app files so StudyLab opens even without internet.
 // When you change the app, increase VERSION so the browser downloads the new files.
 
-const VERSION = "studylab-v14";
+const VERSION = "studylab-v15";
 const FILES = [
   "./", "./index.html", "./css/style.css",
   "./js/app.js", "./js/db.js", "./js/srs.js", "./js/ai.js", "./js/english.js", "./js/backup.js", "./js/ui.js", "./js/content.js", "./js/brain.js", "./js/brain-view.js", "./js/icons.js", "./js/paths/cs.js", "./js/paths/more.js", "./js/paths/study.js",

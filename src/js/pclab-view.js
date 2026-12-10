@@ -137,8 +137,10 @@ export async function viewPcLab(app) {
   const center = box.getCenter(new THREE.Vector3());
   const radius = size.length() / 2;
   controls.target.copy(center);
-  camera.position.copy(center).add(new THREE.Vector3(0.55, 0.3, 1).normalize().multiplyScalar(radius * 3.3));
-  controls.target.x -= radius * 0.12; // leave room for the title on the left
+  const tall = camera.aspect < 1; // a phone held upright: step back so the whole PC fits
+  camera.position.copy(center).add(new THREE.Vector3(0.55, 0.3, 1).normalize().multiplyScalar(radius * (tall ? 5 : 3.3)));
+  if (!tall) controls.target.x -= radius * 0.12; // leave room for the title on the left
+  const home = { target: controls.target.clone(), pos: camera.position.clone() }; // where "Reset view" goes back to
   controls.minDistance = radius * 0.3; controls.maxDistance = radius * 6;
 
   // One group per part. Each mesh gets its own material copy, so only the chosen part glows.
@@ -153,8 +155,35 @@ export async function viewPcLab(app) {
       o.userData.partId = part.id;
       meshes.push(o);
     });
-    groups.set(part.id, { part, obj, meshes, amount: 0, target: 0 });
+    const c0 = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()); // center when the part is in place
+    groups.set(part.id, { part, obj, meshes, amount: 0, target: 0, c0 });
   }
+  const centerOf = (g, v = new THREE.Vector3()) => v.copy(g.c0).add(g.obj.position).sub(g.obj.userData.rest);
+
+  // Ghosts: in Build mode, a see-through copy shows where each missing part goes.
+  const ghostMat = new THREE.MeshBasicMaterial({ color: 0x3dfcb4, transparent: true, opacity: 0.22, depthWrite: false });
+  for (const g of groups.values()) {
+    const ghost = g.obj.clone(true); // shares the geometry, so it costs little memory
+    ghost.traverse((o) => {
+      if (o.isInstancedMesh && o.count > 64) o.visible = false; // skip fins and pins: too many tiny pieces
+      if (o.isMesh) { o.material = ghostMat; o.castShadow = false; o.raycast = () => {}; }
+    });
+    ghost.position.copy(g.obj.userData.rest);
+    ghost.visible = false;
+    g.obj.parent.add(ghost);
+    g.ghost = ghost;
+  }
+
+  // Floating name labels for the exploded view.
+  const labelBox = document.createElement("div");
+  labelBox.className = "pc-labels";
+  el.appendChild(labelBox);
+  for (const g of groups.values()) {
+    g.label = document.createElement("span");
+    g.label.textContent = g.part.name.replace(/ \(.*\)$/, ""); // "Graphics card (GPU)" → "Graphics card"
+    labelBox.appendChild(g.label);
+  }
+  let showLabels = false;
   // Not pickable: the clear glass (you click what is behind it; the glass is picked by its frame and screws)
   // and big batches of tiny copies (fins, pins), which would make every mouse move slow.
   const pickable = [...groups.values()].flatMap((g) => g.meshes)
@@ -171,17 +200,51 @@ export async function viewPcLab(app) {
       for (const mat of [].concat(m.material)) if (mat.emissive) { mat.emissive.copy(on ? accent : black); mat.emissiveIntensity = on ? 0.6 : 1; }
     }
   };
+  // Dim every other part so the chosen one stands out (Explore and Exploded view).
+  const saved = new Map(); // material → its own transparent/opacity/depthWrite
+  function dimOthers(id) {
+    for (const [m, v] of saved) { Object.assign(m, v); m.needsUpdate = true; } // three.js rebuilds the shader when transparency changes
+    saved.clear();
+    if (!id) return;
+    for (const g of groups.values()) {
+      if (g.part.id === id) continue;
+      for (const mesh of g.meshes) for (const m of [].concat(mesh.material)) {
+        saved.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite });
+        m.transparent = true; m.opacity = Math.min(m.opacity, 0.14); m.depthWrite = false; m.needsUpdate = true;
+      }
+    }
+  }
+  // Fly the camera to the part; dragging the view stops the flight.
+  let fly = null;
+  function flyTo(id) {
+    const g = groups.get(id);
+    const c = centerOf(g);
+    const r = new THREE.Box3().setFromObject(g.obj).getSize(new THREE.Vector3()).length() / 2;
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    const dist = THREE.MathUtils.clamp(r * 4, radius * 1.7, radius * 2.6) * (camera.aspect < 1 ? 1.6 : 1);
+    // on a wide screen the info panel covers the right side, so look a bit to the right of the part (it shows left of center)
+    const side = camera.aspect < 1 ? 0 : dist * 0.22;
+    const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize().multiplyScalar(-side);
+    const target = c.clone().add(right);
+    fly = { target, pos: target.clone().addScaledVector(dir, dist), frames: 0 };
+  }
+  const flyHome = () => { fly = { target: home.target.clone(), pos: home.pos.clone(), frames: 0 }; };
+  controls.addEventListener("start", () => (fly = null));
+
   function select(id) {
     if (selected) setGlow(selected, false);
+    const was = selected;
     selected = id;
     if (id) setGlow(id, true);
-    if (!id) return;
+    if (mode === "explore" || mode === "exploded") dimOthers(id);
+    if (!id) { if (was && mode !== "build") flyHome(); return; }
+    if (mode !== "build") flyTo(id);
     const p = groups.get(id).part;
     showPanel(`
       <span class="eyebrow">${mode === "build" ? "Part" : out.has(id) ? "Taken out" : "In the PC"}</span>
       <h2>${esc(p.name)}</h2><p class="muted" lang="es">${esc(p.es)}</p>
       ${md(p.what)}
-      <h3>How it connects</h3><p>${esc(p.connects)}</p>
+      <h3>How it connects</h3>${md(p.connects)}
       <div class="pc-mine"><b>Your laptop</b>${md(p.laptop)}</div>
       ${p.term ? `<a class="btn" href="#/dict/${esc(p.term)}">Open "${esc(p.term.toUpperCase())}" in the dictionary</a>` : ""}`);
   }
@@ -195,7 +258,9 @@ export async function viewPcLab(app) {
     mode = m;
     app.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("active", b.dataset.mode === m); b.setAttribute("aria-selected", b.dataset.mode === m); });
     out.clear(); placed.length = 0;
-    for (const g of groups.values()) g.target = 0;
+    dimOthers(null);
+    showLabels = m === "exploded";
+    for (const g of groups.values()) { g.target = 0; g.ghost.visible = false; }
     if (m === "explore") {
       modebar.innerHTML = "";
       hint.textContent = "Drag to turn · scroll to zoom · click a part to learn what it is";
@@ -215,7 +280,8 @@ export async function viewPcLab(app) {
       document.getElementById("reset").onclick = () => setMode("apart");
       hint.textContent = "First: shut down, switch off and unplug the PSU, hold power 5 s, touch the metal case (static). Then parts come out in a technician's order.";
     } else if (m === "build") {
-      for (const p of available()) { out.add(p.id); groups.get(p.id).target = 1; }
+      for (const p of available()) { out.add(p.id); groups.get(p.id).target = 1; groups.get(p.id).ghost.visible = true; }
+      ghostMat.color.set(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3dfcb4");
       modebar.innerHTML = `<span class="small muted" id="buildmsg">Click the part that goes in first.</span>`;
       hint.textContent = "Build the PC: click a part (or use the Parts list) when it can go in. Wrong moment? You get a hint.";
     }
@@ -236,7 +302,7 @@ export async function viewPcLab(app) {
       if (msg) msg.textContent = r.why; toast(r.why); return;
     }
     mistakes = 0;
-    placed.push(id); out.delete(id); groups.get(id).target = 0;
+    placed.push(id); out.delete(id); groups.get(id).target = 0; groups.get(id).ghost.visible = false;
     if (msg) msg.textContent = placed.length === order.length ? "Done! You built the whole PC." : `${placed.length}/${order.length} parts in. Next one?`;
     if (placed.length === order.length) toast("You built the whole PC!");
   }
@@ -289,6 +355,7 @@ export async function viewPcLab(app) {
 
   // ---------- loop ----------
   const clock = new THREE.Clock();
+  const tmpV = new THREE.Vector3();
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches; // no spinning fans if the OS asks for less motion
   let slow = 0;
   const loop = () => {
@@ -299,15 +366,34 @@ export async function viewPcLab(app) {
     if (raw > 0.028) { if (++slow === 60 && renderer.getPixelRatio() > 1) renderer.setPixelRatio(1); } else slow = Math.max(0, slow - 1);
     if (lastMove) { hover(lastMove); lastMove = null; }
     for (const g of groups.values()) {
-      if (Math.abs(g.amount - g.target) < 0.001) continue;
-      g.amount += (g.target - g.amount) * 0.1; // smooth slide
+      if (Math.abs(g.amount - g.target) < 0.001) { if (g.amount !== g.target) { g.amount = g.target; g.obj.position.copy(g.obj.userData.rest).addScaledVector(g.obj.userData.dir, g.amount); } continue; }
+      g.amount += (g.target - g.amount) * (1 - Math.exp(-raw * 6)); // smooth slide, same speed on any PC
       g.obj.position.copy(g.obj.userData.rest).addScaledVector(g.obj.userData.dir, g.amount);
     }
     if (!still) pc.update(dt); // fans spin, RGB lights move
+    if (fly) { // smooth camera flight
+      const k = still ? 1 : 1 - Math.exp(-raw * 5); // same speed on a fast or a slow PC
+      controls.target.lerp(fly.target, k); camera.position.lerp(fly.pos, k);
+      fly.time = (fly.time || 0) + raw;
+      if (camera.position.distanceTo(fly.pos) < 4 || fly.time > 2.5) fly = null; // arrived (or 2.5 s passed)
+    }
     controls.update();
+    // labels follow their part on screen (only in the exploded view, once the parts are apart)
+    const labelsOn = showLabels && [...groups.values()].some((g) => g.amount > 0.25);
+    labelBox.hidden = !labelsOn;
+    if (labelsOn) {
+      const w = el.clientWidth, h = el.clientHeight;
+      for (const g of groups.values()) {
+        const v = centerOf(g, tmpV).project(camera);
+        const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+        g.label.style.display = show ? "" : "none";
+        if (show) g.label.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -50%)`;
+        g.label.classList.toggle("on", g.part.id === selected);
+      }
+    }
     renderer.render(scene, camera);
   };
   setMode("explore");
   loop();
-  window.__pclab = { parts: [...groups.keys()], select, setMode, tryPlace }; // used by the tests
+  window.__pclab = { parts: [...groups.keys()], select, setMode, tryPlace, ghosts: () => [...groups.values()].filter((g) => g.ghost.visible).length, view: () => ({ dist: Math.round(camera.position.distanceTo(controls.target)), radius: Math.round(radius), flying: !!fly }), labels: () => !labelBox.hidden, dimmed: () => saved.size }; // used by the tests
 }

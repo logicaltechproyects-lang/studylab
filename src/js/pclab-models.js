@@ -307,7 +307,8 @@ export function buildGPU() {
   const sh = rrect(-142, 2, 285, 112, 10);
   const centers = [-94, 0, 94];
   centers.forEach((cx) => sh.holes.push(circlePath(cx, 58, 41.5)));
-  const shroudMesh = new THREE.Mesh(extrude(sh, 4, 0.8, 64), MAT.plastic); shroudMesh.position.z = 32;
+  const shroudMat = new THREE.MeshPhysicalMaterial({ color: 0x07080a, roughness: 0.42, metalness: 0.1, clearcoat: 0.5, clearcoatRoughness: 0.35, envMapIntensity: 0.3 }); // near black, so it never looks gray under the light
+  const shroudMesh = new THREE.Mesh(extrude(sh, 4, 0.8, 64), shroudMat); shroudMesh.position.z = 32;
   shroud.add(shroudMesh);
   centers.forEach((cx) => { const ring = new THREE.Mesh(new THREE.TorusGeometry(41.6, 0.9, 8, 64), MAT.nickel); ring.position.set(cx, 58, 35.2); shroud.add(ring); });
   [[-47, 1], [47, -1]].forEach(([x, k]) => { // angled metal accents between the fans

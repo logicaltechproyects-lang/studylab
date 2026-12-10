@@ -1186,11 +1186,29 @@ body.pclab-mode main > * { max-width: none; }
 /* phones and narrow windows: the part panel becomes a sheet at the bottom */
 @media (max-width: 760px) {
   .pclab { height: 100dvh; }
-  .pclab-tools { margin-top: 0; align-items: flex-start; }
+  .pclab-tools { margin-top: 0; align-items: center; max-width: none; flex-direction: row; flex-wrap: wrap; }
+  .pclab-tools .seg { width: 100%; }
+  .pc-list { align-self: center; }
   .pclab-tools .seg, .pc-list-btns { justify-content: flex-start; }
   .pc-list summary { text-align: left; }
   .pclab-panel { left: .6rem; right: .6rem; top: auto; bottom: .6rem; width: auto; max-height: 45vh; }
+  .pclab { display: flex; flex-direction: column; }
+  .pclab-top { position: relative; order: -1; padding: .8rem .9rem .4rem; gap: .5rem; } /* controls above, the PC below: nothing covers it */
+  .pclab-canvas { position: relative; inset: auto; flex: 1; min-height: 0; }
+  .pclab-top h1 { font-size: 1.35rem; }
+  .pclab-top .subnav { margin-bottom: .4rem; }
+  #pchint { font-size: .78rem; }
+  .pclab-tools { gap: .4rem; }
+  .pclab-tools .tag, .pclab-tools .small-btn { padding: .3rem .6rem; font-size: .78rem; }
+  .pclab-tools input[type=range] { width: 140px; }
+  .pc-labels span { font-size: .66rem; padding: .1rem .35rem; }
 }
+/* floating part names in the exploded view */
+.pc-labels { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.pc-labels span { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: .74rem; font-weight: 600;
+  padding: .15rem .45rem; border-radius: 999px; color: var(--text); background: rgba(var(--glass-rgb), .78);
+  border: 1px solid var(--line-2); backdrop-filter: blur(4px); }
+.pc-labels span.on { border-color: var(--accent); color: var(--accent); }
 
 /* PC Lab inside a lesson (step type "pc3d") */
 .pc3d-box { position: relative; height: min(52vh, 440px); margin: .8rem 0 .4rem; border-radius: var(--radius); overflow: hidden;
