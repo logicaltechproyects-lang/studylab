@@ -67,6 +67,9 @@ export function buildGraph({ paths, progress, terms, now = Date.now() }) {
   const byName = new Map();
   for (const t of terms || []) {
     if (!t?.term) continue;
+    // The same word saved twice: keep one node and join their related words.
+    const dup = byName.get(key(t.term));
+    if (dup) { dup.related = [...new Set([...dup.related, ...(t.related || [])])]; continue; }
     const subject = t.subject || "Other";
     add({ id: `subject:${subject}`, type: "subject", name: subject, color: subjectColor(subject), subject });
     const node = add({
@@ -74,20 +77,23 @@ export function buildGraph({ paths, progress, terms, now = Date.now() }) {
       subject, ref: `#/term/${t.id}`, text: t.translation || t.definition || "",
       mastery: mastery(t.card), due: !!t.card && t.card.due <= now,
     });
-    byName.set(key(t.term), { node, t });
+    byName.set(key(t.term), { node, t, related: [...(t.related || [])] });
     link(node.id, `subject:${subject}`, "subject");
   }
-  for (const { node, t } of byName.values()) {
-    for (const r of t.related || []) if (byName.has(key(r))) link(node.id, byName.get(key(r)).node.id, "related");
+  for (const { node, related } of byName.values()) {
+    for (const r of related) if (byName.has(key(r))) link(node.id, byName.get(key(r)).node.id, "related");
   }
 
   // Finished lessons, with their unit and path.
   for (const path of paths || []) {
     for (const unit of path.units || []) {
-      const done = unit.lessons.filter((l) => progress?.done?.[l.id]);
+      const done = (unit.lessons || []).filter((l) => progress?.done?.[l.id]);
       if (!done.length) continue;
       const pathSubject = path.units[0]?.lessons[0]?.subject || "Other"; // a path takes the color of its main subject
       add({ id: `path:${path.id}`, type: "path", name: path.title, color: path.color, subject: pathSubject, ref: `#/path/${path.id}`, text: path.goal });
+      // Tie each path to its subject, so lessons and terms form one connected brain (no loose islands).
+      add({ id: `subject:${pathSubject}`, type: "subject", name: pathSubject, color: subjectColor(pathSubject), subject: pathSubject });
+      link(`path:${path.id}`, `subject:${pathSubject}`, "subject");
       add({ id: `unit:${unit.id}`, type: "unit", name: unit.title, color: path.color, subject: pathSubject, ref: `#/path/${path.id}`, text: unit.es });
       link(`path:${path.id}`, `unit:${unit.id}`, "unit");
       for (const l of done) {
@@ -125,15 +131,15 @@ export function buildSummary({ paths, progress, terms, now = Date.now() }) {
   lines.push("## Paths");
   for (const p of paths || []) {
     if (p.soon) { lines.push(`- ${p.title} (${p.id}): coming soon`); continue; }
-    const all = (p.units || []).flatMap((u) => u.lessons.map((l) => ({ ...l, unit: u })));
+    const all = (p.units || []).flatMap((u) => (u.lessons || []).map((l) => ({ ...l, unit: u })));
     const done = all.filter((l) => progress?.done?.[l.id]);
     const next = all.find((l) => !progress?.done?.[l.id]);
     lines.push(`- ${p.title} (${p.id}): ${done.length}/${all.length} lessons done` +
       (next ? `; next: ${next.id} "${next.title}" (unit ${next.unit.id})` : "; finished"));
   }
 
-  const doneLessons = (paths || []).flatMap((p) => (p.units || []).flatMap((u) => u.lessons))
-    .filter((l) => progress?.done?.[l.id]);
+  const doneLessons = (paths || []).flatMap((p) => (p.units || []).flatMap((u) => u.lessons || []))
+    .filter((l, i, a) => progress?.done?.[l.id] && a.findIndex((x) => x.id === l.id) === i);
   lines.push("", `## Lessons done (${doneLessons.length})`);
   for (const l of doneLessons) {
     const d = progress.done[l.id];

@@ -31,7 +31,10 @@ export async function refreshBrainFile() {
 }
 
 export async function viewBrain(app) {
+  // If you leave the Brain while it is still loading, stop (don't draw over the next screen).
+  const alive = () => location.hash.startsWith("#/brain") && document.body.contains(app);
   const graph = buildGraph({ paths: PATHS, progress: loadProgress(), terms: await getAllTerms() });
+  if (!alive()) return;
   document.body.classList.add("brain-mode");
 
   const count = (t) => graph.nodes.filter((n) => n.type === t).length;
@@ -84,6 +87,7 @@ export async function viewBrain(app) {
     document.getElementById("graph").innerHTML = `<p class="muted pad">${esc(err.message)}</p>`;
     return;
   }
+  if (!alive()) return;
 
   const el = document.getElementById("graph");
   const panel = document.getElementById("panel");
@@ -95,7 +99,7 @@ export async function viewBrain(app) {
 
   // A node is "lit" when it matches the search/filter, or is next to the hovered/selected node.
   const matches = (n) => {
-    if (filter && !(n.subject === filter || n.name === filter || (n.type !== "term" && n.type !== "subject"))) return false;
+    if (filter && n.subject !== filter) return false; // paths, units and lessons follow the filter too
     if (query && !n.name.toLowerCase().includes(query)) return false;
     return true;
   };
@@ -127,6 +131,7 @@ export async function viewBrain(app) {
     return l.source.id === f.id || l.target.id === f.id;
   };
 
+  const REL_SIZE = 1.7;
   const Graph = new window.ForceGraph3D(el, { controlType: "orbit" })
     .backgroundColor("rgba(0,0,0,0)")
     .showNavInfo(false)
@@ -134,23 +139,25 @@ export async function viewBrain(app) {
     .height(el.clientHeight)
     .graphData(graph)
     .nodeVal("val")
-    .nodeRelSize(1.7)
+    .nodeRelSize(REL_SIZE)
     .nodeOpacity(0.95)
     .nodeResolution(16)
     .nodeColor(nodeColor)
     .nodeLabel((n) => `<div class="brain-tip"><b>${esc(n.name)}</b><span>${TYPE_LABEL[n.type]}${n.text ? " · " + esc(n.text) : ""}</span></div>`)
     .linkOpacity(0.8)
     .linkColor((l) => (linkLit(l) ? (focus() ? pal.accent : pal.link) : (pal.dim || "#263140")))
-    .linkWidth((l) => (focus() && linkLit(l) ? 0.9 : linkLit(l) ? 0.35 : 0.15)) // thin tubes: visible from any angle
+    // Width depends only on the clicked node (changing it rebuilds every link, too slow for hover).
+    .linkWidth((l) => (selected && (l.source.id === selected.id || l.target.id === selected.id) ? 0.9 : 0.3))
     .linkDirectionalParticles((l) => (focus() && linkLit(l) ? 3 : 0))
     .linkDirectionalParticleWidth(1.2)
     .linkDirectionalParticleColor(() => pal.accent)
-    .cooldownTicks(160)
+    .warmupTicks(120) // lay the graph out before the first frame, so it opens already in place
+    .cooldownTicks(120)
     .onNodeHover((n) => {
       el.style.cursor = n ? "pointer" : "grab";
       if (hover === n) return;
       hover = n || null;
-      refresh();
+      refresh(false);
     })
     .onNodeClick((n) => select(n))
     .onBackgroundClick(() => select(null));
@@ -159,42 +166,95 @@ export async function viewBrain(app) {
   Graph.d3Force("charge")?.strength(-60);
   Graph.d3Force("link")?.distance((l) => (l.kind === "related" ? 28 : l.kind === "subject" ? 46 : 22));
 
-  const refresh = () => Graph.nodeColor(Graph.nodeColor()).linkColor(Graph.linkColor())
-    .linkWidth(Graph.linkWidth()).linkDirectionalParticles(Graph.linkDirectionalParticles());
+  const refresh = (widths = true) => {
+    Graph.nodeColor(Graph.nodeColor()).linkColor(Graph.linkColor()).linkDirectionalParticles(Graph.linkDirectionalParticles());
+    if (widths) Graph.linkWidth(Graph.linkWidth());
+    setSpin();
+    labelsDirty = true;
+  };
 
-  function select(n) {
-    selected = n || null;
-    refresh();
-    if (!n) { panel.hidden = true; return; }
-    const d = 140;
-    const r = 1 + d / Math.hypot(n.x || 1, n.y || 1, n.z || 1);
-    Graph.cameraPosition({ x: (n.x || 0) * r, y: (n.y || 0) * r, z: (n.z || 0) * r }, n, 1200);
+  // ---------- camera ----------
+  const controls = Graph.controls();
+  let dims = 3;
+  let spin = true; // slow rotation until you touch the graph
+  function setSpin() {
+    if (!controls || !("autoRotate" in controls)) return;
+    // The controls' own auto-rotate turns around the center of the graph (not the origin)
+    // and never fights the mouse.
+    controls.autoRotate = spin && dims === 3 && !selected && !hover;
+    controls.autoRotateSpeed = 0.6;
+  }
+  const stopSpin = () => { spin = false; setSpin(); };
+  controls?.addEventListener?.("start", stopSpin);
+
+  // Fit the whole brain (or some nodes) in view. Big nodes and the side panel need extra room.
+  const fit = (ms = 800, only) => {
+    const pad = panel.hidden ? 70 : 140;
+    if (dims === 2) {
+      // Look straight down at the flat map, then fit.
+      const b = Graph.getGraphBbox(only);
+      if (!b) return;
+      const cx = (b.x[0] + b.x[1]) / 2, cy = (b.y[0] + b.y[1]) / 2;
+      const z = Math.max(80, Math.abs(Graph.cameraPosition().z) || 300);
+      Graph.cameraPosition({ x: cx, y: cy, z }, { x: cx, y: cy, z: 0 }, 0);
+    }
+    Graph.zoomToFit(ms, pad, only);
+  };
+
+  const timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+  function panelHtml(n) {
     const nb = [...(near.get(n.id) || [])].map((id) => graph.nodes.find((x) => x.id === id)).filter(Boolean)
       .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
-    panel.hidden = false;
-    panel.innerHTML = `
+    return `
       <button class="icon close" id="pclose" title="Close">✕</button>
       <span class="eyebrow" style="color:${n.color}">${TYPE_LABEL[n.type]}${n.subject ? " · " + esc(n.subject) : ""}</span>
       <h2>${esc(n.name)}</h2>
       ${n.text ? `<p class="muted">${esc(n.text)}</p>` : ""}
       ${n.type === "term" ? `<div class="mastery"><span class="bar"><span style="width:${Math.round(n.mastery * 100)}%;--c:${n.color}"></span></span>
         <span class="small mono muted">${n.due ? "due for review" : n.mastery >= 0.5 ? "solid" : n.mastery > 0 ? "learning" : "new"}</span></div>` : ""}
-      ${n.ref ? `<a class="btn primary" href="${n.ref}">${n.type === "lesson" ? "Practice lesson" : n.type === "term" ? "Open term" : "Open path"}</a>` : ""}
+      ${n.ref ? `<a class="btn primary" href="${esc(n.ref)}">${n.type === "lesson" ? "Practice lesson" : n.type === "term" ? "Open term" : "Open path"}</a>` : ""}
       <h3>Connected (${nb.length})</h3>
       <ul class="nb-list">${nb.map((x) => `<li><button class="link" data-go="${esc(x.id)}"><i style="background:${x.color}"></i>${esc(x.name)}</button>
         <span class="muted small">${TYPE_LABEL[x.type]}</span></li>`).join("")}</ul>`;
+  }
+  function drawPanel(n) {
+    panel.innerHTML = panelHtml(n);
     document.getElementById("pclose").onclick = () => select(null);
     panel.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => select(graph.nodes.find((x) => x.id === b.dataset.go))));
   }
 
+  function select(n, move = true) {
+    selected = n || null;
+    if (n) stopSpin(); // after you pick a node, the view stays where you put it
+    refresh();
+    if (!n) { panel.hidden = true; return; }
+    panel.hidden = false;
+    drawPanel(n);
+    if (!move || n.x === undefined) return;
+    const d = 140;
+    if (dims === 2) {
+      Graph.cameraPosition({ x: n.x, y: n.y, z: d }, { x: n.x, y: n.y, z: 0 }, 1200);
+    } else {
+      // Move toward the node along the line from where the camera looks now.
+      const cam = Graph.cameraPosition();
+      const t = controls?.target || { x: 0, y: 0, z: 0 };
+      let vx = cam.x - t.x, vy = cam.y - t.y, vz = cam.z - t.z;
+      const len = Math.hypot(vx, vy, vz) || 1;
+      vx /= len; vy /= len; vz /= len;
+      Graph.cameraPosition({ x: n.x + vx * d, y: n.y + vy * d, z: (n.z || 0) + vz * d }, n, 1200);
+    }
+  }
+
   // 2D / 3D switch (the flat map is easier to read; 3D shows more at once).
-  let dims = 3;
   document.getElementById("dim").onclick = (e) => {
     dims = dims === 3 ? 2 : 3;
     e.currentTarget.textContent = dims === 3 ? "2D" : "3D";
-    spin = dims === 3 && spin;
     Graph.numDimensions(dims);
-    setTimeout(() => Graph.zoomToFit(800, 70), 1200);
+    setSpin();
+    refitOnStop = true; // fit again when the new layout settles
+    later(() => (selected ? select(selected) : fit()), 1200);
   };
 
   // Palette switch.
@@ -203,99 +263,120 @@ export async function viewBrain(app) {
     pal = BRAIN_PALETTES[paletteKey];
     localStorage.setItem(palStore, paletteKey);
     paint();
-    refresh();
+    refresh(false);
+    if (selected) drawPanel(selected); // repaint the side panel with the new colors
   };
 
   // Search and filters.
   const q = document.getElementById("bq");
+  const hits = () => graph.nodes.filter((n) => n.name.toLowerCase().includes(query));
   q.oninput = () => {
     query = q.value.trim().toLowerCase();
-    refresh();
-    const hit = query && graph.nodes.find((n) => n.name.toLowerCase().includes(query));
-    if (hit) Graph.zoomToFit(600, 80, (n) => n.name.toLowerCase().includes(query) || n.id === hit.id);
+    refresh(false);
+    if (!query) return;
+    const found = hits();
+    if (found.length) { stopSpin(); fit(600, (n) => found.includes(n)); }
   };
   q.onkeydown = (e) => {
-    if (e.key === "Enter") { const hit = graph.nodes.find((n) => n.name.toLowerCase().includes(query)); if (hit) select(hit); }
+    if (e.key === "Enter" && query) { const hit = hits()[0]; if (hit) select(hit); }
     e.stopPropagation();
   };
   app.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => {
     filter = b.dataset.f;
     app.querySelectorAll("[data-f]").forEach((x) => x.classList.toggle("active", x === b));
     select(null);
-    if (filter) Graph.zoomToFit(700, 80, (n) => n.subject === filter || n.name === filter);
-    else Graph.zoomToFit(700, 60);
+    if (filter) { stopSpin(); fit(700, (n) => n.subject === filter); }
+    else fit(700);
   }));
 
-  // Fit the camera once the layout settles; keep the canvas the right size.
-  let fitted = false;
-  let spinReady = false;
-  const fit = () => {
-    if (fitted) return;
-    fitted = true;
-    Graph.zoomToFit(900, 70);
-    setTimeout(() => { spinReady = true; }, 1000); // start rotating after the zoom finishes
-  };
-  Graph.onEngineStop(fit);
-  const fitTimer = setTimeout(fit, 1800); // don't wait for the whole layout to settle
+  // Fit the camera early (the layout is still moving) and again when it settles.
+  let refitOnStop = true;
+  later(() => fit(900), 1800);
+  Graph.onEngineStop(() => {
+    labelsDirty = true;
+    if (!refitOnStop) return;
+    refitOnStop = false;
+    if (!selected && !query && !filter) fit(900);
+  });
+  Graph.onEngineTick(() => { labelsDirty = true; });
 
-  // Labels (like Obsidian): names of paths, units, lessons and subjects; terms when they are close
-  // to what you are looking at. They are HTML on top of the 3D canvas, moved every frame.
+  // ---------- labels ----------
+  // Names on top of the canvas (like Obsidian). The most important ones win when they would overlap:
+  // path > unit > lesson > subject > term. Terms show only when you search them or focus a node.
+  const PRIORITY = { path: 0, unit: 1, lesson: 2, subject: 3, term: 4 };
+  const order = [...graph.nodes].sort((a, b) => PRIORITY[a.type] - PRIORITY[b.type] || b.val - a.val);
   const layer = document.getElementById("labels");
+  const TMP = Graph.camera().position.clone(); // reused every frame (no garbage)
   const labels = new Map(graph.nodes.map((n) => {
     const s = document.createElement("span");
     s.className = `blabel ${n.type}`;
     s.textContent = n.name;
+    s.style.opacity = "0";
     layer.appendChild(s);
-    return [n.id, s];
+    return [n.id, { s, w: 0, h: 0, op: "0", tr: "" }];
   }));
+  const MAX_LABELS = 70;
+  let labelsDirty = true;
+  let lastCam = "";
   let raf = 0;
   const drawLabels = () => {
     raf = requestAnimationFrame(drawLabels);
     const cam = Graph.camera();
+    const camKey = cam.position.toArray().concat(cam.quaternion.toArray()).map((v) => v.toFixed(2)).join(",") + el.clientWidth + "x" + el.clientHeight;
+    if (!labelsDirty && camKey === lastCam) return; // nothing moved: skip the work
+    lastCam = camKey;
+    labelsDirty = false;
+
     const f = focus();
-    const camDist = Math.hypot(cam.position.x, cam.position.y, cam.position.z) || 1;
-    const dir = cam.getWorldDirection(cam.position.clone()); // where the camera looks
-    for (const n of graph.nodes) {
-      const s = labels.get(n.id);
-      if (n.x === undefined) { s.style.opacity = 0; continue; }
-      const near = f ? (n.id === f.id || neighborMapHas(f, n)) : false;
-      const show = f ? near : (n.type !== "term" || query && n.name.toLowerCase().includes(query)) && matches(n);
-      const d = Math.hypot(cam.position.x - n.x, cam.position.y - n.y, cam.position.z - n.z);
-      const behind = (n.x - cam.position.x) * dir.x + (n.y - cam.position.y) * dir.y + (n.z - cam.position.z) * dir.z < 0;
-      if (!show || behind) { s.style.opacity = 0; continue; }
-      const p = Graph.graph2ScreenCoords(n.x, n.y, n.z);
-      s.style.transform = `translate(-50%, 0) translate(${p.x}px, ${p.y + 8}px)`;
-      s.style.opacity = Math.max(0.25, Math.min(1, (camDist * 1.4) / d)).toFixed(2);
+    const W = el.clientWidth, H = el.clientHeight;
+    const pxPerUnit = H / 2 / Math.tan(((cam.fov || 50) * Math.PI) / 360);
+    const placed = [];
+    let shown = 0;
+    for (const n of order) {
+      const L = labels.get(n.id);
+      let want = n.x !== undefined && shown < MAX_LABELS;
+      if (want) {
+        want = f ? (n.id === f.id || near.get(f.id)?.has(n.id))
+          : (n.type !== "term" || (query && n.name.toLowerCase().includes(query))) && matches(n)
+            && !(n.type === "subject" && filter);
+      }
+      let op = "0", tr = L.tr;
+      if (want) {
+        const dx = n.x - cam.position.x, dy = n.y - cam.position.y, dz = (n.z || 0) - cam.position.z;
+        const d = Math.hypot(dx, dy, dz) || 1;
+        const p = Graph.graph2ScreenCoords(n.x, n.y, n.z || 0);
+        const inFront = p && Number.isFinite(p.x) && cam.getWorldDirection(TMP).dot({ x: dx, y: dy, z: dz }) > 0;
+        if (inFront && p.x > -50 && p.x < W + 50 && p.y > -20 && p.y < H + 20) {
+          if (!L.w) { L.w = L.s.offsetWidth || n.name.length * 7; L.h = L.s.offsetHeight || 14; }
+          const r = Math.cbrt(n.val) * REL_SIZE * (pxPerUnit / d); // node radius on screen
+          const box = { x: p.x - L.w / 2, y: p.y + r + 3, w: L.w, h: L.h };
+          const hit = placed.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h);
+          if (!hit || (f && n.id === f.id)) {
+            placed.push(box);
+            shown++;
+            op = Math.max(0.35, Math.min(1, 260 / d)).toFixed(2);
+            tr = `translate(${box.x.toFixed(1)}px, ${box.y.toFixed(1)}px)`;
+          }
+        }
+      }
+      if (op !== L.op) { L.s.style.opacity = op; L.op = op; }
+      if (tr !== L.tr) { L.s.style.transform = tr; L.tr = tr; }
     }
   };
-  const neighborMapHas = (f, n) => near.get(f.id)?.has(n.id);
   drawLabels();
-  const ro = new ResizeObserver(() => Graph.width(el.clientWidth).height(el.clientHeight));
+  const ro = new ResizeObserver(() => { Graph.width(el.clientWidth).height(el.clientHeight); labelsDirty = true; });
   ro.observe(el);
-
-  // Slow rotation until you touch it.
-  let spin = true;
-  let angle = 0;
-  const stopSpin = () => { spin = false; };
-  el.addEventListener("pointerdown", stopSpin, { once: true });
-  el.addEventListener("wheel", stopSpin, { once: true });
-  const timer = setInterval(() => {
-    if (!spin || !spinReady || selected || hover) return;
-    const cam = Graph.cameraPosition();
-    const dist = Math.hypot(cam.x, cam.z);
-    angle += 0.0025;
-    Graph.cameraPosition({ x: dist * Math.sin(angle), z: dist * Math.cos(angle) });
-  }, 30);
+  setSpin();
 
   document.onkeydown = (e) => { if (e.key === "Escape") select(null); };
 
   // Called by the router when you leave the Brain: stop the 3D engine.
   window.__viewCleanup = () => {
-    clearInterval(timer);
-    clearTimeout(fitTimer);
+    timers.forEach(clearTimeout);
     cancelAnimationFrame(raf);
     ro.disconnect();
-    try { Graph.pauseAnimation(); Graph._destructor?.(); } catch { /* ignore */ }
+    document.onkeydown = null;
+    try { controls?.removeEventListener?.("start", stopSpin); Graph.pauseAnimation(); Graph._destructor?.(); } catch { /* ignore */ }
     el.innerHTML = "";
   };
 }
