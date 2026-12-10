@@ -54,6 +54,9 @@ for (const path of PATHS.filter((p) => !p.soon)) {
             s.checks.forEach((c) => new RegExp(c.re, "i")); // throws if a regex is broken
           }
           break;
+        case "pc3d": // PC Lab inside a lesson
+          ok(s.q && (s.task === "build" || (s.task === "find" && ["glass", "gpu", "ram", "fans", "cooling", "cpu", "ssd", "psu", "board", "case"].includes(s.target))), `${where}: pc3d needs a task and a real part`);
+          break;
         default: ok(false, `${where}: unknown type`);
       }
     }

@@ -4,6 +4,7 @@
 //   #/lesson/web-1-1 → the lesson player
 // The rules (progress, XP, checking answers) live in learn.js.
 
+import { mountPcMini, buildGame, partName } from "./pclab-mini.js";
 import { PATHS, getPath } from "./paths/index.js";
 import {
   loadProgress, saveProgress, findLesson, lessonState, nextLesson, pathProgress, unitDone, masteryLevel,
@@ -270,7 +271,7 @@ export function viewPath(app, h, id) {
 const PRAISE = ["Nice!", "Correct!", "Great job!", "You got it!", "Exactly!"];
 const KICKER = {
   learn: "New idea", choice: "Choose the answer", type: "Type the answer", fill: "Complete the code",
-  order: "Put it in order", match: "Match the pairs", build: "Build it",
+  order: "Put it in order", match: "Match the pairs", build: "Build it", pc3d: "PC Lab · 3D",
 };
 
 export function viewLesson(app, h, id) {
@@ -414,6 +415,58 @@ function playLesson(app, h, path, lesson, opts) {
     ${s.q ? `<h2 class="q">${mdLine(s.q)}</h2>` : ""}`;
 
   const RENDER = {
+    // PC Lab inside a lesson: "find" = click the part the question describes; "build" = put the whole PC together.
+    pc3d(s) {
+      const build = s.task === "build";
+      stage.innerHTML = `<div class="lstep">${head(s)}
+        <div class="pc3d-box" id="pc3dbox"><p class="muted pc3d-load">Loading the 3D computer…</p></div>
+        <p class="pc3d-msg" id="pc3dmsg" aria-live="polite">${build ? "Click a part when it can go in. Drag to turn the PC." : "The glass and the cooler are lifted so you can see inside. Drag to turn · click the part"}</p>
+        <details class="pc3d-keys"><summary>Use the keyboard instead</summary><div class="pc-list-btns" id="pc3dlist"></div></details>
+      </div>`;
+      const box = document.getElementById("pc3dbox"), msgEl = document.getElementById("pc3dmsg");
+      const game = build ? buildGame() : null;
+      let mini = null, chosen = null;
+      const choose = (id) => {
+        if (phase !== "answer") return;
+        if (!build) {
+          if (chosen) mini?.glow(chosen, false);
+          chosen = id; mini?.glow(id, true);
+          msgEl.innerHTML = `You chose: <b>${esc(partName(id))}</b>`;
+          return ready(true);
+        }
+        const r = game.tryPlace(id);
+        if (r.ok) {
+          mini?.setOut(id, false);
+          msgEl.innerHTML = game.done ? "<b>The PC is built!</b> Press Check." : `<b>${game.placed.length}/${game.order.length}</b> parts in. ${esc(partName(id))} is in place.`;
+          if (game.done) ready(true);
+        } else {
+          msgEl.textContent = r.why;
+          if (game.mistakes % 3 === 0 && game.next) { // every 3 mistakes, light up a part that fits now
+            const hint = game.next; mini?.glow(hint, true); setTimeout(() => mini?.glow(hint, false), 1600);
+          }
+        }
+      };
+      document.getElementById("pc3dlist").innerHTML = ["case", "board", "psu", "fans", "cpu", "ram", "ssd", "gpu", "cooling", "glass"]
+        .map((id) => `<button class="chip" data-pc="${id}">${esc(partName(id))}</button>`).join("");
+      stage.querySelectorAll("[data-pc]").forEach((b) => (b.onclick = () => choose(b.dataset.pc)));
+      mountPcMini(box, { allOut: build, peek: !build }).then((m) => {
+        if (!m) return;
+        mini = m; box.querySelector(".pc3d-load")?.remove();
+        if (build) game.order.forEach((id) => m.setOut(id, true));
+        m.pick(choose);
+      }).catch((err) => { box.innerHTML = `<p class="muted pc3d-load">The 3D view could not start (${esc(err.message)}). Use the keyboard list below.</p>`; });
+      return () => {
+        if (build) {
+          if (!game.done) return null;
+          return { ok: true, mistake: game.mistakes > 0, note: game.mistakes ? `Built! (${game.mistakes} mistake${game.mistakes > 1 ? "s" : ""} on the way)` : "Perfect build, no mistakes!" };
+        }
+        if (!chosen) return null;
+        const ok = chosen === s.target;
+        if (!ok) mini?.glow(s.target, true); // show where it really is
+        return { ok, answer: partName(s.target) };
+      };
+    },
+
     learn(s) {
       stage.innerHTML = `<div class="lstep learn">
         <span class="kicker">${KICKER.learn}</span>

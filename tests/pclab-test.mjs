@@ -20,5 +20,14 @@ ok(!wrong.ok && /Motherboard/.test(wrong.why), "a wrong build step explains what
 ok(checkBuildStep(["board"], "cpu", ["board", "cpu"]).ok, "a shorter order (parts the model has) works");
 ok(MY_LAPTOP.name === "HP EliteBook 840 G5" && MY_LAPTOP.steps.length >= 5, "your laptop has its parts and HP's steps");
 
+// the lesson's build game (pclab-mini.js only loads three.js when it draws, so Node can test the rules)
+const { buildGame } = await import("../src/js/pclab-mini.js");
+const g = buildGame();
+ok(!g.tryPlace("gpu").ok && g.mistakes === 1, "build game: a part too early is a mistake");
+ok(g.next === "case", "build game: the hint points to a part that fits now");
+for (const p of buildOrder()) g.tryPlace(p.id);
+ok(g.done && g.placed.length === 10, "build game: the whole PC can be built");
+ok(!g.tryPlace("case").ok, "build game: a part cannot go in twice");
+
 console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");
 process.exit(fails ? 1 : 0);

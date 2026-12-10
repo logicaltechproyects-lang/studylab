@@ -118,6 +118,28 @@ export const HW_PATH = {
         ],
       },
     ],
+  }, {
+    id: "hw-u2", title: "Hands-on: PC Lab", es: "Práctica: PC Lab",
+    lessons: [
+      {
+        id: "hw-2-1", title: "Find the parts in 3D", es: "Encuentra las piezas en 3D", subject: "Hardware & Software", school: true, minutes: 6,
+        steps: [
+          { type: "learn", title: "A real PC in 3D", body: "In this lesson you use the **3D computer** from PC Lab. **Drag** to turn it and **scroll** to zoom.\n\nThe question tells you what a part **does**. Find it and **click it**: the part lights up and shows its name. Then press **Check**.", es: "Gira la PC con el mouse, busca la pieza que describe la pregunta y haz clic en ella." },
+          { type: "pc3d", task: "find", target: "cpu", q: "Click the **brain** of the computer: it runs every program's instructions.", why: "The **CPU** sits in the socket under the round liquid-cooling pump." },
+          { type: "pc3d", task: "find", target: "ram", q: "Click the **short-term memory**: it forgets everything when the PC turns off.", why: "The **RAM** sticks stand up next to the CPU. With two sticks, slots A2 and B2 give dual-channel." },
+          { type: "pc3d", task: "find", target: "psu", q: "Click the part that turns **wall electricity (AC)** into the low **DC** voltages the parts use.", why: "The **power supply** hides at the bottom, under the shroud. Its cables go to the board and the graphics card." },
+          { type: "pc3d", task: "find", target: "gpu", q: "Click the part that **draws the image** you see on the monitor.", why: "The **graphics card** plugs into the long **PCIe x16** slot. Your laptop has none: its graphics are inside the CPU." },
+          { type: "pc3d", task: "find", target: "ssd", q: "Click the small card that **keeps your files** even when the PC is off.", why: "The **M.2 SSD** lies flat on the motherboard, held by one screw. Easy to miss!" },
+          { type: "choice", q: "Before you open a PC, what is the **first** thing to do?", options: ["Shut it down and unplug it", "Remove the graphics card", "Take out the RAM", "Open the side panel while it runs"], answer: 0, why: "Always shut down, switch off the PSU and unplug it. Then touch bare metal to get rid of static electricity." },
+          { type: "pc3d", task: "build", q: "Now **build the whole PC**: click the parts when they can go in. Start with the case.", why: "There is more than one correct order, but some rules never change: the board needs the case, the cooler needs the CPU, and the glass goes on last." },
+        ],
+        terms: [
+          { term: "PCIe slot", definition: "The long slot on the motherboard where the graphics card plugs in.", translation: "ranura PCIe", example: "The GPU goes in the first PCIe x16 slot." },
+          { term: "dual-channel", definition: "Using two RAM sticks in the right slots so the CPU can talk to both at once, which makes memory faster.", translation: "doble canal", example: "Put two sticks in A2 and B2 for dual-channel." },
+          { term: "ESD", definition: "Electrostatic discharge: a small static shock that can damage chips. Touch metal before handling parts.", translation: "descarga electrostática", example: "Touch the case to avoid ESD." },
+        ],
+      },
+    ],
   }],
 };
 

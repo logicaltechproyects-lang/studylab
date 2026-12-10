@@ -5,6 +5,8 @@
 // Progress is saved in localStorage under "studylab.learn":
 //   { done: { "web-1-1": { at, xp, best, times } }, xp: { "2026-12-07": 30 }, goal: 20 }
 
+import { PARTS as PC_PARTS } from "./pclab-parts.js";
+const PC_PART_IDS = PC_PARTS.map((p) => p.id);
 import { checkAnswer } from "./english.js";
 import { validateTerm, addTerm } from "./dictionary/index.js";
 
@@ -176,7 +178,7 @@ export const isQuestion = (step) => step.type !== "learn";
 
 // ---------- checking NEW lessons (made by Claude every day) ----------
 
-const STEP_TYPES = ["learn", "choice", "type", "fill", "order", "match", "build"];
+const STEP_TYPES = ["learn", "choice", "type", "fill", "order", "match", "build", "pc3d"];
 export const SUBJECTS_OK = ["Programming", "Hardware & Software", "Tools", "Networks", "Security", "AI", "Math", "English", "Economy", "Other"];
 
 // Returns a list of problems. An empty list means the lesson is OK.
@@ -213,6 +215,9 @@ export function validateLesson(l) {
           need(L.length >= 3 && new Set(L).size === L.length && new Set(R).size === R.length, `${at}: needs 3+ pairs, no repeats`);
           break;
         }
+        case "pc3d": // PC Lab in a lesson: find a part, or build the whole PC
+          need(s.q && (s.task === "build" || (s.task === "find" && PC_PART_IDS.includes(s.target))), `${at}: task must be "build" or "find" with a target part (${PC_PART_IDS.join(", ")})`);
+          break;
         case "build":
           need(typeof s.starter === "string" && typeof s.solution === "string", `${at}: needs starter and solution`);
           if (s.mode === "js") {

@@ -112,5 +112,6 @@ export function checkBuildStep(placed, partId, order = buildOrder().map((p) => p
   if (!missing.length) return { ok: true, why: "" };
   const name = (id) => PARTS.find((p) => p.id === id)?.name || id;
   const first = PARTS.find((p) => p.id === missing[0]);
-  return { ok: false, why: `Not yet: the ${name(partId)} needs the ${missing.map(name).join(" and the ")} first. ${first?.connects || ""}`.trim() };
+  const tip = (first?.connects || "").replace(/\*\*/g, ""); // plain text: it is shown in toasts too
+  return { ok: false, why: `Not yet: the ${name(partId)} needs the ${missing.map(name).join(" and the ")} first. ${tip}`.trim() };
 }

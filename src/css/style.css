@@ -1191,3 +1191,12 @@ body.pclab-mode main > * { max-width: none; }
   .pc-list summary { text-align: left; }
   .pclab-panel { left: .6rem; right: .6rem; top: auto; bottom: .6rem; width: auto; max-height: 45vh; }
 }
+
+/* PC Lab inside a lesson (step type "pc3d") */
+.pc3d-box { position: relative; height: min(52vh, 440px); margin: .8rem 0 .4rem; border-radius: var(--radius); overflow: hidden;
+  border: 1px solid var(--line-2); background: radial-gradient(700px 400px at 55% 45%, rgba(var(--accent-rgb), .08), transparent 65%), var(--bg-2, var(--bg)); cursor: grab; }
+.pc3d-box canvas { display: block; }
+.pc3d-load { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; text-align: center; padding: 1rem; }
+.pc3d-msg { min-height: 1.5em; margin: .3rem 0; }
+.pc3d-keys summary { cursor: pointer; font-size: .85rem; color: var(--text-2); }
+.pc3d-keys .pc-list-btns { justify-content: flex-start; }
