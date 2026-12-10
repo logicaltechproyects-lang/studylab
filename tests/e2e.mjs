@@ -135,13 +135,27 @@ await page.keyboard.press("3");
 ok(true, "reviewed a flashcard");
 await go("#/notebook");
 await page.waitForSelector("#list li");
-ok((await page.locator(".subnav a").count()) === 4, "Knowledge has 4 tabs");
+ok((await page.locator(".subnav a").count()) === 5, "Knowledge has 5 tabs (with PC Lab)");
 ok((await page.locator("#list li").count()) >= l1.terms.length, "notebook lists the learned terms");
 await go("#/brain");
 await page.waitForSelector("#graph canvas", { timeout: 10000 }).catch(() => {});
 ok((await page.locator("#graph canvas").count()) === 1, "Brain draws the 3D graph");
 await go("#/home");
 ok(!(await page.locator("#graph canvas").count()), "leaving Brain stops the 3D view");
+await go("#/pclab");
+await page.waitForFunction(() => window.__pclab?.parts?.length, null, { timeout: 40000 }).catch(() => {});
+ok((await page.evaluate(() => window.__pclab?.parts?.length)) === 10, "PC Lab builds the whole PC (10 parts)");
+await page.click('[data-mode="apart"]'); await page.click("#next");
+ok((await page.textContent("#pcpanel")).includes("Side panel"), "taking the PC apart starts with the glass panel");
+await page.click('[data-mode="build"]');
+await page.evaluate(() => window.__pclab.select(null));
+ok((await page.textContent("#buildmsg")).includes("first"), "Build mode asks for the first part");
+await page.click(".pc-list summary"); await page.click('[data-pid="gpu"]');
+ok((await page.textContent("#buildmsg")).includes("needs"), "Build: a part that cannot go in yet explains what it needs");
+await page.click('[data-pid="case"]');
+ok((await page.textContent("#buildmsg")).includes("1/10"), "Build: the parts list works with the keyboard/mouse (case goes in)");
+await go("#/home");
+ok(!(await page.locator("#pc3d canvas").count()), "leaving PC Lab stops the 3D view");
 
 // ---------- 5b. Tech Dictionary ----------
 await go("#/dictionary");

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PC Lab — parts built in code</title>
+<style>
+  @font-face { font-family: "Space Grotesk"; src: url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Space Grotesk"; src: url(fonts/space-grotesk-latin-500-normal.woff2) format("woff2"); font-weight: 500; }
+  @font-face { font-family: "JetBrains Mono"; src: url(fonts/jetbrains-mono-latin-700-normal.woff2) format("woff2"); font-weight: 700; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07090c; color: #e9edf2; font-family: "Space Grotesk", system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; background: radial-gradient(1100px 700px at 55% 40%, #142028, #07090c 70%); }
+  .top { position: fixed; top: 20px; left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; pointer-events: none; }
+  .top > * { pointer-events: auto; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .muted { color: #8b96a3; font-size: 14px; margin: 0; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  button { font: inherit; font-weight: 500; color: #e9edf2; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  button.on { background: #3dfcb4; color: #05110c; border-color: #3dfcb4; }
+  input[type=range] { accent-color: #3dfcb4; width: 160px; }
+  #tip { position: fixed; pointer-events: none; background: rgba(10,14,18,.92); border: 1px solid rgba(61,252,180,.5); padding: 6px 10px; border-radius: 8px; font-size: 13px; display: none; }
+  #panel { position: fixed; right: 24px; bottom: 24px; width: 340px; background: rgba(12,16,21,.92); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 16px 18px; display: none; }
+  #panel h2 { margin: 0; font-size: 20px; } #panel .es { color: #3dfcb4; margin: 2px 0 8px; font-size: 14px; } #panel p { line-height: 1.5; margin: 0; font-size: 15px; }
+  #stats { position: fixed; left: 24px; bottom: 20px; font: 12px "JetBrains Mono", monospace; color: #6c7783; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+</head>
+<body>
+<div id="view"></div>
+<div class="top">
+  <div><h1 id="title">Memory (RAM)</h1><p class="muted">Built 100% in code · drag to turn · scroll to zoom · click a part</p></div>
+  <div class="btns">
+    <button data-part="ram" class="on">RAM</button><button data-part="gpu">Graphics card</button><button data-part="pc">Full PC</button>
+    <span class="muted">Together</span><input id="boom" type="range" min="0" max="100" value="0"><span class="muted">Apart</span>
+    <button id="spin" class="on">Spin</button>
+  </div>
+</div>
+<div id="tip"></div>
+<div id="panel"><h2 id="pname"></h2><div class="es" id="pes"></div><p id="pinfo"></p></div>
+<div id="stats"></div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { buildRAM, buildGPU, buildPC } from "./js/pclab-models.js?v=3";
+
+await document.fonts.ready; // the labels are drawn with the app's fonts
+const el = document.getElementById("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x000000, 0);
+el.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 1, 6000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 0.8;
+controls.addEventListener("start", () => setSpin(false));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target, new THREE.HemisphereLight(0x9fd8ff, 0x101418, 0.5));
+const rim = new THREE.DirectionalLight(0x3dfcb4, 1.2); scene.add(rim);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: 0.45 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+let current = null, amount = 0, target = 0, hover = null;
+const box = new THREE.Box3Helper(new THREE.Box3(), 0x3dfcb4); box.visible = false; scene.add(box);
+
+function show(which) {
+  if (current) scene.remove(current.root);
+  current = which === "pc" ? buildPC() : which === "gpu" ? buildGPU() : buildRAM();
+  if (which === "gpu") current.root.rotation.set(-0.35, 0, 0); // tilt the card so you see the fans
+  scene.add(current.root);
+  document.getElementById("title").textContent = which === "pc" ? "Full PC" : which === "gpu" ? "Graphics card (GPU)" : "Memory (RAM)";
+  document.querySelectorAll("[data-part]").forEach((b) => b.classList.toggle("on", b.dataset.part === which));
+  document.getElementById("panel").style.display = "none";
+  amount = -1; // force a refresh of the exploded positions
+  const b = new THREE.Box3().setFromObject(current.root), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3()).length();
+  ground.position.y = b.min.y - 1;
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(0.75, 0.55, 1).normalize().multiplyScalar(size * 1.55));
+  sun.position.copy(c).add(new THREE.Vector3(size * 0.6, size * 1.4, size * 0.8)); sun.target.position.copy(c);
+  const sc = sun.shadow.camera; sc.left = sc.bottom = -size; sc.right = sc.top = size; sc.far = size * 5; sc.updateProjectionMatrix();
+  rim.position.copy(c).add(new THREE.Vector3(-size, size * 0.3, -size));
+  let tris = 0; current.root.traverse((o) => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.count || 1); });
+  document.getElementById("stats").textContent = `${current.parts.length} parts · ${Math.round(tris).toLocaleString()} triangles · no downloaded model`;
+}
+document.querySelectorAll("[data-part]").forEach((b) => (b.onclick = () => show(b.dataset.part)));
+const boom = document.getElementById("boom"); boom.oninput = () => (target = boom.value / 100);
+const spinBtn = document.getElementById("spin");
+const setSpin = (on) => { controls.autoRotate = on; spinBtn.classList.toggle("on", on); };
+spinBtn.onclick = () => setSpin(!controls.autoRotate);
+
+// hover + click: find which part is under the mouse
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(), tip = document.getElementById("tip");
+function partAt(e) {
+  ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hit = ray.intersectObjects(current.parts, true).find((h) => { let o = h.object; while (o && !o.userData.dir) o = o.parent; return !o?.userData.seeThrough; });
+  let o = hit?.object; while (o && !o.userData.dir) o = o.parent;
+  return o || null;
+}
+renderer.domElement.addEventListener("pointermove", (e) => {
+  hover = partAt(e);
+  tip.style.display = hover ? "block" : "none";
+  if (hover) { tip.textContent = hover.userData.part || hover.userData.id; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 14 + "px"; }
+  renderer.domElement.style.cursor = hover ? "pointer" : "grab";
+});
+let down;
+renderer.domElement.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]));
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  const p = partAt(e), panel = document.getElementById("panel");
+  if (!p) { panel.style.display = "none"; return; }
+  document.getElementById("pname").textContent = p.userData.part || p.userData.id;
+  document.getElementById("pes").textContent = p.userData.es;
+  document.getElementById("pinfo").textContent = p.userData.info;
+  panel.style.display = "block";
+});
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (Math.abs(amount - target) > 0.0005) {
+    amount = amount < 0 ? target : amount + (target - amount) * 0.12;
+    for (const p of current.parts) p.position.copy(p.userData.rest).addScaledVector(p.userData.dir, amount);
+  }
+  if (hover) { box.box.setFromObject(hover); box.visible = true; } else box.visible = false;
+  current.update(dt);
+  controls.update();
+  renderer.render(scene, camera);
+});
+show(new URLSearchParams(location.search).get("part") || "ram");
+window.__demo = { show, setBoom: (v) => { boom.value = v * 100; target = v; }, setSpin };
+</script>
+</body>
+</html>

@@ -1149,3 +1149,45 @@ body.focus .theme-switch { top: auto; bottom: 8.5rem; }
 .theme-opt .sw { display: flex; height: 34px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); }
 .theme-opt .sw i { flex: 1; }
 .theme-opt small { color: var(--muted); }
+
+/* ---------- PC Lab: a real 3D computer to take apart (reuses the Brain layout) ---------- */
+body.pclab-mode main { padding: 0; }
+body.pclab-mode main > * { max-width: none; }
+.pclab { position: relative; height: 100vh; overflow: hidden;
+  background: radial-gradient(1100px 700px at 55% 45%, rgba(var(--accent-rgb), .06), transparent 60%), var(--bg); }
+.pclab-canvas { position: absolute; inset: 0; cursor: grab; }
+.pclab-top {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3; pointer-events: none;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; flex-wrap: wrap;
+  padding: 1.6rem clamp(1.2rem, 3vw, 2.4rem);
+}
+.pclab-top > * { pointer-events: auto; }
+.pclab-top h1 { margin: .1rem 0 .2rem; font-size: 2rem; }
+.pclab-top p { margin: 0; }
+.pclab-top .subnav { margin: 0 0 .8rem; background: rgba(var(--glass-rgb), .85); backdrop-filter: blur(6px); }
+.pclab-tools { display: flex; flex-direction: column; align-items: flex-end; gap: .6rem; max-width: 560px; margin-top: 3.2rem; } /* below the Night/Day switch */
+.pclab-tools .seg { display: flex; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; }
+.pclab-tools input[type=range] { width: 200px; accent-color: var(--accent); }
+.pclab-status { position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 440px; text-align: center; }
+.pclab-panel p { margin: .35rem 0; line-height: 1.55; }
+.pclab-panel h3 { margin: 1rem 0 .3rem; font-size: .95rem; }
+.pc-mine { margin: .9rem 0 .3rem; padding: .7rem .8rem; border-radius: 10px; border: 1px solid var(--line-2);
+  background: rgba(var(--accent-rgb), .07); }
+.pc-mine > b { display: block; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.pc-specs { list-style: none; padding: 0; margin: .6rem 0; display: grid; gap: .55rem; }
+.pc-specs li { display: grid; gap: .1rem; }
+.pc-specs li span { color: var(--text-2); font-size: .9rem; overflow-wrap: anywhere; }
+.pc-steps { padding-left: 1.2rem; margin: .4rem 0; display: grid; gap: .35rem; font-size: .92rem; }
+.pc-list { align-self: flex-end; max-width: 520px; }
+.pc-list summary { cursor: pointer; font-size: .85rem; color: var(--text-2); text-align: right; list-style: none; }
+.pc-list summary::before { content: "▸ "; } .pc-list[open] summary::before { content: "▾ "; }
+.pc-list-btns { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: flex-end; margin-top: .4rem; }
+.pclab .tag:focus-visible, .pc-list summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* phones and narrow windows: the part panel becomes a sheet at the bottom */
+@media (max-width: 760px) {
+  .pclab { height: 100dvh; }
+  .pclab-tools { margin-top: 0; align-items: flex-start; }
+  .pclab-tools .seg, .pc-list-btns { justify-content: flex-start; }
+  .pc-list summary { text-align: left; }
+  .pclab-panel { left: .6rem; right: .6rem; top: auto; bottom: .6rem; width: auto; max-height: 45vh; }
+}

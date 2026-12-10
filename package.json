@@ -10,7 +10,7 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "icon": "tauri icon src/icons/icon.svg",
-    "test": "node tests/learn-test.mjs && node tests/dictionary-test.mjs && node tests/brain-test.mjs && node tests/english-test.mjs && node tests/e2e.mjs"
+    "test": "node tests/learn-test.mjs && node tests/dictionary-test.mjs && node tests/brain-test.mjs && node tests/pclab-test.mjs && node tests/english-test.mjs && node tests/e2e.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

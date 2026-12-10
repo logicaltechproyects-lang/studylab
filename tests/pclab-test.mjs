@@ -1,0 +1,24 @@
+// PC Lab: parts data, matching 3D node names and the build-order check.
+import { PARTS, MY_LAPTOP, NEEDS, takeApartOrder, buildOrder, checkBuildStep } from "../src/js/pclab-parts.js";
+
+let fails = 0;
+const ok = (cond, msg) => { if (!cond) fails++; console.log((cond ? "PASS " : "FAIL ") + msg); };
+
+ok(PARTS.length >= 8 && new Set(PARTS.map((p) => p.id)).size === PARTS.length, "parts have unique ids");
+ok(PARTS.every((p) => p.name && p.es && p.what && p.connects && p.laptop), "every part has name, Spanish line, what, connects and laptop");
+ok(new Set(PARTS.map((p) => p.order)).size === PARTS.length, "every part has its own take-apart position");
+ok(takeApartOrder()[0].id === "glass" && buildOrder()[0].id === "case", "take apart starts with the panel; build starts with the case");
+ok(Object.keys(NEEDS).length === PARTS.length, "every part has its build prerequisites");
+// the reverse of the take-apart order must itself be a valid build
+const done = []; ok(buildOrder().every((p) => { const r = checkBuildStep(done, p.id); done.push(p.id); return r.ok; }), "building in reverse take-apart order is valid");
+ok(checkBuildStep(["case", "board"], "ram").ok && checkBuildStep(["case", "board"], "ssd").ok, "CPU, RAM and SSD can go in any order");
+ok(!checkBuildStep(["case", "board", "fans"], "cooling").ok, "the cooler needs the CPU first");
+ok(!checkBuildStep(["case"], "glass").ok, "the glass goes on last");
+ok(checkBuildStep([], "case").ok, "the case goes in first");
+const wrong = checkBuildStep([], "gpu");
+ok(!wrong.ok && /Motherboard/.test(wrong.why), "a wrong build step explains what comes first");
+ok(checkBuildStep(["board"], "cpu", ["board", "cpu"]).ok, "a shorter order (parts the model has) works");
+ok(MY_LAPTOP.name === "HP EliteBook 840 G5" && MY_LAPTOP.steps.length >= 5, "your laptop has its parts and HP's steps");
+
+console.log(fails ? `\n${fails} FAILED` : "\nALL PASS");
+process.exit(fails ? 1 : 0);

@@ -67,7 +67,7 @@ export const SECTION_OF = {
   home: "home", learn: "learn", path: "learn", lesson: "learn", preview: "learn",
   math: "learn", mathpractice: "learn", lab: "learn", dictionary: "dictionary", dict: "dictionary", mywords: "dictionary", weekly: "practice",
   review: "practice", english: "practice",
-  notebook: "knowledge", brain: "knowledge", add: "knowledge", edit: "knowledge", term: "knowledge", portfolio: "knowledge",
+  notebook: "knowledge", brain: "knowledge", pclab: "knowledge", add: "knowledge", edit: "knowledge", term: "knowledge", portfolio: "knowledge",
   settings: "settings",
 };
 
@@ -89,6 +89,7 @@ const TABS = {
   knowledge: [
     { id: "notebook", label: "Notebook", href: "#/notebook", icon: "layers" },
     { id: "brain", label: "Brain", href: "#/brain", icon: "brain-circuit" },
+    { id: "pclab", label: "PC Lab", href: "#/pclab", icon: "cpu" },
     { id: "portfolio", label: "Portfolio", href: "#/portfolio", icon: "briefcase" },
     { id: "add", label: "New term", href: "#/add", icon: "plus" },
   ],

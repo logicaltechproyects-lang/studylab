@@ -27,6 +27,10 @@
 
   <main id="app"><p class="muted">Loading…</p></main>
 
+  <!-- three.js for PC Lab (saved in vendor/, works without internet) -->
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
   <!-- type="module" lets us use import/export between our JS files -->
   <script type="module" src="js/app.js"></script>
 </body>

@@ -13,6 +13,7 @@ import { loadProgress, saveProgress, nextLesson, masteryLevel, xpToday, allLesso
 import { viewLearn, viewPath, viewLesson, viewPreview, viewPortfolio, learnHomeCard, sideGoal, xpDays } from "./learn-view.js";
 import { loadContent, inboxCount, restoreApproved } from "./content.js";
 import { viewBrain, refreshBrainFile } from "./brain-view.js";
+import { viewPcLab } from "./pclab-view.js";
 import { viewDictionary, viewTermEntry, viewMyWords, termCard } from "./dictionary-view.js";
 import { viewMath, viewMathTopic, viewMathPractice } from "./math-view.js";
 import { viewLab, viewLabChallenge } from "./lab-view.js";
@@ -116,6 +117,7 @@ const routes = {
   lesson: (id) => viewLesson(app, hooks, id),
   preview: (file) => viewPreview(app, hooks, file),
   brain: () => viewBrain(app),
+  pclab: () => viewPcLab(app),
   dictionary: () => viewDictionary(app, hooks),
   dict: (id) => viewTermEntry(app, hooks, id),
   mywords: () => viewMyWords(app, hooks),
@@ -139,11 +141,11 @@ async function router() {
   const section = SECTION_OF[name] || "home";
   document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === section));
   document.onkeydown = null; // each view sets its own shortcuts
-  document.body.classList.remove("focus", "brain-mode"); // lesson player and Brain change the layout
+  document.body.classList.remove("focus", "brain-mode", "pclab-mode"); // lesson player and Brain change the layout
   if (window.__viewCleanup) { window.__viewCleanup(); window.__viewCleanup = null; } // e.g. stop the 3D engine
   document.getElementById("foot")?.remove(); // leftover lesson footer
   await view(...params);
-  if (name !== "brain") app.insertAdjacentHTML("afterbegin", subnavHtml(name)); // tabs of Practice / Knowledge
+  if (name !== "brain" && name !== "pclab") app.insertAdjacentHTML("afterbegin", subnavHtml(name)); // tabs of Practice / Knowledge
   app.classList.remove("enter");
   void app.offsetWidth; // restart the fade-in animation
   app.classList.add("enter");
