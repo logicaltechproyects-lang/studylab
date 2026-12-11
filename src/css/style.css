@@ -1225,3 +1225,12 @@ body.pclab-mode main > * { max-width: none; }
 .pclab-tools .devices { padding: .2rem; border-radius: 999px; border: 1px solid var(--line-2); gap: .2rem; }
 .pclab-tools .devices .tag { text-decoration: none; border-color: transparent; }
 .pclab-tools .devices .tag.active { background: var(--text); color: var(--bg); }
+
+/* exploded view: names in columns beside the model, with thin leader lines */
+.pc-labels .pc-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pc-lines polyline { fill: none; stroke: var(--text-2); stroke-width: 1; opacity: .55; }
+.pc-lines circle { fill: var(--text-2); opacity: .7; }
+.pc-lines .on { stroke: var(--accent); fill: var(--accent); opacity: 1; }
+.pc-lines polyline.on { fill: none; stroke-width: 1.6; }
+.pc-labels span { background: rgba(var(--glass-rgb), .9); }
+.pc-names { display: inline-flex; align-items: center; gap: .3rem; margin-left: .4rem; cursor: pointer; }

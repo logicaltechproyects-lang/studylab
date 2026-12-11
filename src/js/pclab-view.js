@@ -5,6 +5,7 @@ import { PARTS, NEEDS, MY_LAPTOP, takeApartOrder, buildOrder, checkBuildStep, LA
 import { esc, subnavHtml, toast } from "./ui.js";
 
 const INSIDE_IDS = ["ram", "gpu", "cpu", "ssd", "psu", "fans"]; // parts with a "Look inside" view (pclab-inside.js)
+const LAPTOP_INSIDE_IDS = ["battery", "ram", "wifi", "ssd"];
 
 export const CREDITS = [
   { what: "3D computer", who: "built in code for StudyLab (pclab-models.js)", url: "", license: "made for StudyLab" },
@@ -198,11 +199,49 @@ export async function viewPcLab(app, device) {
   const labelBox = document.createElement("div");
   labelBox.className = "pc-labels";
   el.appendChild(labelBox);
+  // Names sit in two columns beside the computer, with a thin line to their part: they never cover the parts.
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const lines = document.createElementNS(SVGNS, "svg"); lines.setAttribute("class", "pc-lines"); labelBox.appendChild(lines);
   for (const g of groups.values()) {
     g.label = document.createElement("span");
     g.label.textContent = g.part.name.replace(/ \(.*\)$/, ""); // "Graphics card (GPU)" → "Graphics card"
     labelBox.appendChild(g.label);
+    g.line = document.createElementNS(SVGNS, "polyline"); g.dot = document.createElementNS(SVGNS, "circle"); g.dot.setAttribute("r", "3");
+    lines.append(g.line, g.dot);
   }
+  let namesOn = true; // the "Names" switch in the exploded view
+  const placeLabels = () => {
+    const w = el.clientWidth, h = el.clientHeight, pts = [];
+    for (const g of groupList) {
+      const v = centerOf(g, tmpV).project(camera);
+      const ok = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      for (const x of [g.label, g.line, g.dot]) x.style.display = ok ? "" : "none";
+      if (ok) pts.push({ g, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h });
+    }
+    if (!pts.length) return;
+    let minX = Infinity, maxX = -Infinity, sum = 0;
+    for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); sum += p.x; }
+    const cx = sum / pts.length, panelOpen = !panel.hidden && innerWidth > 760;
+    const cols = { left: [], right: [] };
+    for (const p of pts) (panelOpen || p.x < cx ? cols.left : cols.right).push(p); // the panel covers the right side
+    const place = (list, side) => {
+      list.sort((a, b) => a.y - b.y);
+      const gap = 26, colX = side === "left" ? Math.max(8 + 150, minX - 50) : Math.min(w - 8 - 150, maxX + 50);
+      let y = 16;
+      for (const p of list) { p.ly = Math.max(p.y, y); y = p.ly + gap; }
+      const over = y - gap - (h - 16); // pushed off the bottom? move the whole column up
+      if (over > 0) for (const p of list) p.ly = Math.max(16, p.ly - over);
+      for (const p of list) {
+        const { g } = p, ex = side === "left" ? colX + 6 : colX - 6;
+        g.label.style.transform = `translate(${colX}px, ${p.ly}px) translate(${side === "left" ? "-100%" : "0"}, -50%)`;
+        g.line.setAttribute("points", `${p.x},${p.y} ${(ex + p.x) / 2},${p.ly} ${ex},${p.ly}`);
+        g.dot.setAttribute("cx", p.x); g.dot.setAttribute("cy", p.y);
+        const on = g.part.id === selected;
+        g.label.classList.toggle("on", on); g.line.classList.toggle("on", on); g.dot.classList.toggle("on", on);
+      }
+    };
+    place(cols.left, "left"); place(cols.right, "right");
+  };
   let showLabels = false;
   // Not pickable: the clear glass (you click what is behind it; the glass is picked by its frame and screws)
   // and big batches of tiny copies (fins, pins), which would make every mouse move slow.
@@ -266,7 +305,7 @@ export async function viewPcLab(app, device) {
       ${md(p.what)}
       <h3>How it connects</h3>${md(p.connects)}
       <div class="pc-mine"><b>Your laptop</b>${md(p.laptop)}</div>
-      <div class="row tight">${!LAP && INSIDE_IDS.includes(id) ? `<button class="btn primary" id="lookin">Look inside</button>` : ""}
+      <div class="row tight">${(LAP ? LAPTOP_INSIDE_IDS : INSIDE_IDS).includes(id) ? `<button class="btn primary" id="lookin">Look inside</button>` : ""}
       ${p.term ? `<a class="btn" href="#/dict/${esc(p.term)}">Open "${esc(p.term.toUpperCase())}" in the dictionary</a>` : ""}</div>`);
     document.getElementById("lookin")?.addEventListener("click", () => openInside(id));
   }
@@ -279,11 +318,11 @@ export async function viewPcLab(app, device) {
   // ---------- look inside one part ----------
   let inside = null; // { id, m, amount, target, meshes, cam }
   async function openInside(id) {
-    const { INSIDE } = await import("./pclab-inside.js");
+    const { INSIDE, LAPTOP_INSIDE } = await import("./pclab-inside.js");
     if (!alive()) return;
     const prevCam = inside?.cam, prevMin = inside?.min; // switching from one opened part to another keeps the way back
     closeInside(false);
-    const def = INSIDE[id];
+    const def = (LAP ? LAPTOP_INSIDE : INSIDE)[id];
     const m = def.build();
     const meshes = [];
     m.root.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -299,7 +338,7 @@ export async function viewPcLab(app, device) {
     const tgt = c.clone().add(shift);
     fly = { target: tgt, pos: tgt.clone().addScaledVector(dirV, dist) };
     hint.textContent = "Click a piece to learn what it does. Use the slider to open and close it.";
-    modebar.innerHTML = `<b class="small">${esc(def.title)}</b><label class="small muted">Closed</label><input type="range" id="openamt" min="0" max="100" value="85"><label class="small muted">Open</label><button class="btn primary small-btn" id="backpc">← Back to the PC</button>`;
+    modebar.innerHTML = `<b class="small">${esc(def.title)}</b><label class="small muted">Closed</label><input type="range" id="openamt" min="0" max="100" value="85"><label class="small muted">Open</label><button class="btn primary small-btn" id="backpc">← Back to the ${DEV.noun}</button>`;
     document.getElementById("openamt").oninput = (e) => (inside.target = e.target.value / 100);
     document.getElementById("backpc").onclick = () => closeInside(true);
     showPanel(`<span class="eyebrow">Look inside</span><h2>${esc(def.title)}</h2>
@@ -445,7 +484,8 @@ export async function viewPcLab(app, device) {
       hint.textContent = "Drag to turn · scroll to zoom · click a part to learn what it is";
     } else if (m === "exploded") {
       const now = fresh ? 60 : Math.round(([...groups.values()][0]?.target || 0.6) * 100);
-      modebar.innerHTML = `<label class="small muted" for="boom">Together</label><input type="range" id="boom" min="0" max="100" value="${now}" aria-label="Together or apart"><label class="small muted">Apart</label>`;
+      modebar.innerHTML = `<label class="small muted" for="boom">Together</label><input type="range" id="boom" min="0" max="100" value="${now}" aria-label="Together or apart"><label class="small muted">Apart</label><label class="small pc-names"><input type="checkbox" id="names" ${namesOn ? "checked" : ""}> Names</label>`;
+      document.getElementById("names").onchange = (e) => (namesOn = e.target.checked);
       const boom = document.getElementById("boom");
       const apply = () => { for (const g of groups.values()) g.target = boom.value / 100; };
       boom.oninput = apply; apply();
@@ -600,18 +640,9 @@ export async function viewPcLab(app, device) {
     controls.update();
     // labels follow their part on screen (only in the exploded view, once the parts are apart)
     let labelsOn = false;
-    if (showLabels && !inside) for (const g of groupList) if (g.amount > 0.25) { labelsOn = true; break; }
+    if (showLabels && namesOn && !inside) for (const g of groupList) if (g.amount > 0.25) { labelsOn = true; break; }
     labelBox.hidden = !labelsOn;
-    if (labelsOn) {
-      const w = el.clientWidth, h = el.clientHeight;
-      for (const g of groups.values()) {
-        const v = centerOf(g, tmpV).project(camera);
-        const show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-        g.label.style.display = show ? "" : "none";
-        if (show) g.label.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -50%)`;
-        g.label.classList.toggle("on", g.part.id === selected);
-      }
-    }
+    if (labelsOn) placeLabels();
     renderer.render(scene, camera);
   };
   setMode("explore");

@@ -74,7 +74,7 @@ export function buildCPU() {
 // =====================================================================
 // M.2 SSD — 2280 NVMe (22 × 80 mm), lying flat
 // =====================================================================
-export function buildSSD() {
+export function buildSSD({ sata = false } = {}) {
   const { root, parts, add } = kit("SSD");
   const W = 80, D = 22;
   const pcb = new THREE.Group();
@@ -91,8 +91,8 @@ export function buildSSD() {
 
   // M key edge connector
   const fingers = [];
-  for (let i = 0; i < 33; i++) { const z = -D / 2 + 1.6 + i * 0.58; if (z > 5.9 && z < 7.6) continue; fingers.push([-W / 2 + 2, 0.82, z], [-W / 2 + 2, -0.02, z]); }
-  add("Connector (M key)", "Conector (llave M)", "Gold contacts that slide into the M.2 slot. One gap (the **M key**) usually means **NVMe** with 4 PCIe lanes — up to **7000 MB/s**, about 13 times a SATA SSD. SATA M.2 drives have **two** gaps (B+M).",
+  for (let i = 0; i < 33; i++) { const z = -D / 2 + 1.6 + i * 0.58; if (z > 5.9 && z < 7.6) continue; if (sata && z > -7.6 && z < -5.9) continue; /* M gap (+ B gap on SATA) */ fingers.push([-W / 2 + 2, 0.82, z], [-W / 2 + 2, -0.02, z]); }
+  add(sata ? "Connector (B+M key)" : "Connector (M key)", sata ? "Conector (llaves B+M)" : "Conector (llave M)", sata ? "Gold contacts that slide into the M.2 slot. **Two gaps** (B+M) mean a **SATA** drive: up to about **550 MB/s**. It fits the same slot as NVMe, but it is about 6 times slower." : "Gold contacts that slide into the M.2 slot. One gap (the **M key**) usually means **NVMe** with 4 PCIe lanes — up to **7000 MB/s**, about 13 times a SATA SSD. SATA M.2 drives have **two** gaps (B+M).",
     instances(new THREE.BoxGeometry(3.6, 0.04, 0.35), MAT.gold, fingers), [-24, 0, 0]);
 
   const chip = (w, d, label, x, sub) => {
@@ -100,13 +100,14 @@ export function buildSSD() {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.1, d), [MAT.chip, MAT.chip, new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.5, clearcoat: 0.3 }), MAT.chip, MAT.chip, MAT.chip]);
     m.position.set(x, 1.35, 0); return m;
   };
-  add("Controller", "Controlador", "The SSD's own little processor. It decides where each piece of data is saved, spreads the wear evenly and fixes errors. It gets warm: that's why some SSDs have a heatsink.", chip(12, 12, "SL-C7", -24, "NVMe 2.0"), [0, 16, -6]);
+  add("Controller", "Controlador", "The SSD's own little processor. It decides where each piece of data is saved, spreads the wear evenly and fixes errors. It gets warm: that's why some SSDs have a heatsink.", chip(12, 12, "SL-C7", -24, sata ? "SATA III" : "NVMe 2.0"), [0, 16, -6]);
   add("DRAM cache", "Caché DRAM", "A small memory chip that keeps the **map** of where everything is. Without it, a cheaper SSD is slower when it gets full.", chip(8, 10, "D4 1GB", -11, "cache"), [0, 22, 4]);
   const nand = new THREE.Group();
-  nand.add(chip(15, 14, "NAND 1TB", 5, "TLC 232L"), chip(15, 14, "NAND 1TB", 23, "TLC 232L"));
+  const cap = sata ? "NAND 256GB" : "NAND 1TB";
+  nand.add(chip(15, 14, cap, 5, "TLC"), chip(15, 14, cap, 23, "TLC"));
   add("NAND flash (storage)", "Memoria flash NAND", "Where your files really live. Each chip has hundreds of layers of cells that keep electric charge **even without power** — that's why files don't disappear when you turn the PC off.", nand, [0, 28, 0]);
 
-  const label = new THREE.Mesh(new THREE.BoxGeometry(56, 0.1, 18), new THREE.MeshStandardMaterial({ map: labelTex([["STUDYLAB SL-990", 20, 60, 44, 800, "#111"], ["2 TB · NVMe Gen4 · M.2 2280", 20, 130, 30, 600, "#333"]], { w: 512, h: 160, bg: "#e9ecef" }), roughness: 0.7 }));
+  const label = new THREE.Mesh(new THREE.BoxGeometry(56, 0.1, 18), new THREE.MeshStandardMaterial({ map: labelTex(sata ? [["STUDYLAB SL-500", 20, 60, 44, 800, "#111"], ["480 GB · SATA · M.2 2280", 20, 130, 30, 600, "#333"]] : [["STUDYLAB SL-990", 20, 60, 44, 800, "#111"], ["2 TB · NVMe Gen4 · M.2 2280", 20, 130, 30, 600, "#333"]], { w: 512, h: 160, bg: "#e9ecef" }), roughness: 0.7 }));
   label.position.set(4, 2.0, 0);
   add("Sticker (and thin heatsink)", "Etiqueta", "The sticker has the model and capacity. It often has a copper layer inside that spreads the heat a little.", label, [0, 40, 0]);
   return { root, parts, update: () => {} };
@@ -210,4 +211,116 @@ export const INSIDE = {
   ssd: { title: "Inside an M.2 SSD", build: buildSSD },
   psu: { title: "Inside a power supply", build: buildPSU },
   fans: { title: "Inside a case fan", build: buildFanDetail },
+};
+
+// =====================================================================
+// LAPTOP PARTS — the ones you can see inside the student's 14-inch laptop
+// =====================================================================
+
+// Laptop battery: 3 flat cells in series + protection board, 190 × 7 × 62 mm
+export function buildLaptopBattery() {
+  const { root, parts, add } = kit("LaptopBattery");
+  const W = 190, D = 62;
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.7 });
+  const cover = new THREE.Mesh(new THREE.BoxGeometry(W, 0.8, D), shellMat); cover.position.y = 7.2;
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(110, 40), new THREE.MeshStandardMaterial({ map: labelTex([["Li-ion battery", 20, 56, 40, 800, "#e9edf2"], ["11.55 V · 4330 mAh · 50 Wh", 20, 112, 28, 600, "#9aa3ad"], ["Do not puncture · keep away from heat", 20, 160, 22, 600, "#ff8a8a"]], { w: 512, h: 192, bg: "#1b1d22" }) }));
+  lab.rotation.x = -Math.PI / 2; lab.position.set(-20, 0.45, 0); cover.add(lab);
+  add("Cover and label", "Cubierta y etiqueta", "A thin plastic shell. The label says the important numbers: **11.55 V** × **4330 mAh** ≈ **50 Wh**. Wh is the real size of the tank: how much energy it holds.", cover, [0, 60, 0]);
+
+  const cells = new THREE.Group();
+  const cellMat = new THREE.MeshStandardMaterial({ color: 0xb8bcc2, metalness: 0.5, roughness: 0.35 });
+  [-62, -2, 58].forEach((x) => {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(56, 5.6, 58), cellMat); c.position.set(x, 3.6, 0); cells.add(c);
+    const tab = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 6), MAT.alu); tab.position.set(x + 20, 3.6, -31); cells.add(tab);
+    const tab2 = tab.clone(); tab2.position.x = x - 20; cells.add(tab2);
+  });
+  const strip = new THREE.Mesh(new THREE.BoxGeometry(150, 0.3, 4), MAT.copper); strip.position.set(-4, 3.6, -33); cells.add(strip);
+  add("3 lithium-ion cells", "3 celdas de litio", "Three flat **pouch cells** of about **3.85 V** each. They are joined in **series** (one after another), so their voltages add up: 3 × 3.85 V ≈ **11.55 V**.\n\nA cell that **swells** (puffs up) is damaged: stop using it and never puncture it — it can catch fire.", cells, [0, 25, 0]);
+
+  const bms = new THREE.Group();
+  const bTex = canvasTex(512, 128, (c, w, h) => drawPCB(c, w, h, { base: ["#123b2a", "#174a34"], trace: "#2a7a52", pad: "#c9a24f", silk: "#dce8e0", seed: 12, n: 50 }));
+  bms.add(new THREE.Mesh(new THREE.BoxGeometry(70, 1, 8), new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.5 })));
+  [-20, -6, 8, 22].forEach((x, k) => { const ch = new THREE.Mesh(new THREE.BoxGeometry(k === 0 ? 6 : 3.5, 0.9, 4), MAT.chip); ch.position.set(x, 0.9, 0); bms.add(ch); });
+  bms.position.set(-10, 3.6, -38);
+  add("Protection board (BMS)", "Tarjeta de protección (BMS)", "The battery's brain (**Battery Management System**). It checks every cell's voltage and temperature, cuts the power if something goes wrong, and counts the charge cycles.\n\nIt is also what tells Windows the **%** you see on the screen.", bms, [0, 18, -30]);
+
+  const con = new THREE.Group();
+  const flat = new THREE.Mesh(new THREE.BoxGeometry(12, 0.4, 26), new THREE.MeshStandardMaterial({ color: 0xc98a2a, roughness: 0.6 })); flat.position.set(0, 0, -13); con.add(flat);
+  const plug = new THREE.Mesh(new THREE.BoxGeometry(16, 3, 5), MAT.black); plug.position.set(0, 1, -27); con.add(plug);
+  con.position.set(40, 3.6, -38);
+  add("Connector to the motherboard", "Conector a la tarjeta madre", "A flat cable and plug. When technicians open a laptop, this is the **first thing they disconnect**, so no part inside has power while they work.", con, [30, 8, -45]);
+  return { root, parts, update: () => {} };
+}
+
+// Laptop RAM: DDR4 SO-DIMM, 69.6 × 30 mm, lying flat, contacts toward +z
+export function buildSODIMM() {
+  const { root, parts, add } = kit("SODIMM");
+  const W = 69.6, D = 30;
+  const sh = new THREE.Shape();
+  sh.moveTo(-W / 2, -D / 2); sh.lineTo(4.2, -D / 2); sh.lineTo(4.2, -D / 2 + 3); sh.lineTo(5.8, -D / 2 + 3); sh.lineTo(5.8, -D / 2); sh.lineTo(W / 2, -D / 2);
+  sh.lineTo(W / 2, 1); sh.absarc(W / 2, 3, 2, -Math.PI / 2, Math.PI / 2, true); sh.lineTo(W / 2, D / 2);
+  sh.lineTo(-W / 2, D / 2); sh.lineTo(-W / 2, 5); sh.absarc(-W / 2, 3, 2, Math.PI / 2, -Math.PI / 2, true); sh.lineTo(-W / 2, -D / 2);
+  const tex = canvasTex(1024, 448, (c, w, h) => drawPCB(c, w, h, { base: ["#123b2a", "#174a34"], trace: "#2a7a52", pad: "#c9a24f", silk: "#dce8e0", seed: 61, n: 140 }));
+  tex.repeat.set(1 / W, 1 / D); tex.offset.set(0.5, 0.5);
+  const pcb = new THREE.Mesh(extrude(sh, 1.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }));
+  add("Circuit board and notches", "Placa y muescas", "A short board: **69.6 mm**, about half a desktop stick. The small gap between the gold contacts is the **key** (it only fits one way, and only in a DDR4 slot). The two half-moons on the sides are where the **clips** hold it down.", pcb, [0, 0, 0]);
+
+  const pins = [];
+  for (let i = 0; i < 65; i++) { const x = -W / 2 + 2 + i * 1.0; if (x > 3.8 && x < 6.2) continue; pins.push([x, 1.22, D / 2 - 2], [x, -0.02, D / 2 - 2]); }
+  add("260 gold contacts", "260 contactos dorados", "**130 on each side** (260 in total). They carry the data, the addresses and the power between the stick and the motherboard. Dirty contacts are a common reason a laptop won't start: a clean eraser fixes it.", instances(new THREE.BoxGeometry(0.5, 0.04, 3.6), MAT.gold, pins), [0, -10, 18]);
+
+  const chips = new THREE.Group();
+  const cTex = labelTex([["DDR4", 20, 70, 56, 800, "#d7dde4"], ["8Gb · 2400", 20, 140, 36, 500, "#8d96a1"]], { w: 384, h: 192, bg: "#16181c", font: "JetBrains Mono, monospace" });
+  const cMat = new THREE.MeshStandardMaterial({ map: cTex, roughness: 0.5 });
+  [-24, -8, 8, 24].forEach((x) => { const m = new THREE.Mesh(new THREE.BoxGeometry(11, 1, 9), [MAT.chip, MAT.chip, cMat, MAT.chip, MAT.chip, MAT.chip]); m.position.set(x, 1.7, -3); chips.add(m); });
+  add("Memory chips", "Chips de memoria", "Each black chip holds **8 gigabits = 1 GB**. This stick has 4 on top and 4 underneath: 8 × 1 GB = **8 GB**.\n\nRAM forgets everything when the power goes off — that's why unsaved work is lost if the battery dies.", chips, [0, 14, -4]);
+
+  const spd = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 2), MAT.chip); spd.position.set(-12, 1.6, 9);
+  add("SPD chip", "Chip SPD", "A tiny chip with the stick's **ID card**: its size, speed and timings. When the laptop turns on, it reads this chip to know how to use the memory.", spd, [-10, 22, 10]);
+
+  const label = new THREE.Mesh(new THREE.BoxGeometry(50, 0.1, 12), new THREE.MeshStandardMaterial({ map: labelTex([["8GB 1Rx8 PC4-2400T", 20, 60, 40, 800, "#111"], ["SO-DIMM · 1.2 V", 20, 120, 28, 600, "#333"]], { w: 512, h: 160, bg: "#e9ecef" }), roughness: 0.7 }));
+  label.position.set(0, 2.3, -3);
+  add("Label", "Etiqueta", "**PC4-2400** = DDR4 at 2400 MT/s. **1.2 V** is its voltage. When you buy more RAM, copy these numbers so the new stick matches.", label, [0, 32, -4]);
+  return { root, parts, update: () => {} };
+}
+
+// Wi-Fi card: M.2 2230 (22 × 30 mm), contacts toward -x
+export function buildWifiCard() {
+  const { root, parts, add } = kit("WifiCard");
+  const W = 30, D = 22;
+  const tex = canvasTex(512, 384, (c, w, h) => drawPCB(c, w, h, { base: ["#101418", "#151a20"], trace: "#2a3540", pad: "#c9a24f", silk: "#cfd6de", seed: 77, n: 70 }));
+  const sh = new THREE.Shape(rectPath(-W / 2, -D / 2, W, D).getPoints());
+  sh.holes.push(circlePath(W / 2 - 1.5, 0, 1.6));
+  tex.repeat.set(1 / W, 1 / D); tex.offset.set(0.5, 0.5);
+  add("Circuit board", "Placa", "A tiny board: **22 mm wide, 30 mm long** (that's **2230**). One screw holds it in its M.2 slot.", new THREE.Mesh(extrude(sh, 0.8).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 })), [0, 0, 0]);
+
+  const pins = [];
+  for (let i = 0; i < 34; i++) { const z = -D / 2 + 1.4 + i * 0.58; if ((z > -5.2 && z < -3.6) || (z > 3.6 && z < 5.2)) continue; pins.push([-W / 2 + 1.8, 0.82, z], [-W / 2 + 1.8, -0.02, z]); }
+  add("Connector (A+E key)", "Conector (llaves A+E)", "Two gaps (**A+E key**): the shape used by Wi-Fi cards, so you can't put one in an SSD slot by mistake. Through it pass the data (PCIe) for Wi-Fi and USB for Bluetooth.", instances(new THREE.BoxGeometry(3.4, 0.04, 0.35), MAT.gold, pins), [-18, 0, 0]);
+
+  const chip = new THREE.Mesh(new THREE.BoxGeometry(9, 1, 9), [MAT.chip, MAT.chip, new THREE.MeshStandardMaterial({ map: labelTex([["WIFI", 20, 70, 52, 800, "#d7dde4"], ["AC · BT", 20, 140, 36, 500, "#8d96a1"]], { w: 256, h: 192, bg: "#16181c", font: "JetBrains Mono, monospace" }) }), MAT.chip, MAT.chip, MAT.chip]);
+  chip.position.set(-1, 1.3, -1);
+  add("Radio chip", "Chip de radio", "Turns **data into radio waves** and back. It talks to the router at **2.4 GHz** or **5 GHz** and also does **Bluetooth** (for wireless headphones or a mouse).", chip, [0, 14, 0]);
+
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(18, 1.6, 17), new THREE.MeshStandardMaterial({ color: 0xc4c8ce, metalness: 0.85, roughness: 0.3 }));
+  shield.position.set(0, 1.7, -0.5);
+  add("Metal shield", "Blindaje metálico", "A thin metal lid over the chip. It keeps the card's radio noise from disturbing other parts — and theirs from disturbing it.", shield, [0, 28, 0]);
+
+  const conns = new THREE.Group(), wires = new THREE.Group();
+  [[-5, "MAIN", 0xd9d9d9], [5, "AUX", 0x222222]].forEach(([z, , col]) => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 16), MAT.gold); c.position.set(11, 1.3, z); conns.add(c);
+    const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(11, 2.2, z), new THREE.Vector3(18, 4, z * 1.5), new THREE.Vector3(40, 6, z * 2.5)]), 20, 0.6, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
+    wires.add(wire);
+  });
+  add("Antenna connectors (MAIN / AUX)", "Conectores de antena", "Two tiny round sockets marked **MAIN** and **AUX**. Two antennas = the card can send and receive on two paths at once (**2×2 MIMO**): faster and steadier.", conns, [8, 8, 0]);
+  add("Antenna wires", "Cables de antena", "Thin cables that run through the hinge up to the antennas at the top of the screen. They just **snap on** — but gently: they break easily.", wires, [20, 4, 0]);
+  return { root, parts, update: () => {} };
+}
+
+// Laptop parts that can be opened. Keys are part ids from LAPTOP_PARTS.
+export const LAPTOP_INSIDE = {
+  battery: { title: "Inside the laptop battery", build: buildLaptopBattery },
+  ram: { title: "Inside a laptop RAM stick", build: buildSODIMM },
+  wifi: { title: "Inside the Wi-Fi card", build: buildWifiCard },
+  ssd: { title: "Inside a SATA M.2 SSD", build: () => buildSSD({ sata: true }) },
 };

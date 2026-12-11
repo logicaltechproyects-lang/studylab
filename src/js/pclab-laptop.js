@@ -33,8 +33,32 @@ export function buildLaptop() {
   const keyGeo = new THREE.BoxGeometry(kw, 1.6, kw);
   deck.add(instances(keyGeo, keyCap, keys.slice(0, -1)));
   const space = new THREE.Mesh(new THREE.BoxGeometry(95, 1.6, kw), keyCap); space.position.set(0, T + 0.6, kz0 + 12 + 5 * (kw + gap)); deck.add(space);
-  const fRow = []; for (let i = 0; i < 16; i++) fRow.push([-142 + i * 19, T + 0.4, kz0 - 6]);
+  const fRow = []; for (let i = 0; i < 16; i++) fRow.push([-142 + i * 19, T + 0.8, kz0 - 6]); // tops level with the other keys
   deck.add(instances(new THREE.BoxGeometry(16, 1.2, 9), keyCap, fRow));
+  // letters on the keys: one see-through picture laid on top of the whole keyboard
+  const KB = { x0: -152, x1: 152, z0: kz0 - 12, z1: kz0 + 12 + 5 * (kw + gap) + kw / 2 + 2 };
+  const LEG = [
+    ["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "⌫", "Del"],
+    ["Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"],
+    ["Caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";", "'", "Enter"],
+    ["Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Shift", "↑"],
+    ["Ctrl", "Fn", "⊞", "Alt", "", "", "", "", "Alt", "Ctrl", "←", "↓"],
+  ];
+  const FKEYS = ["Esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Home", "End", "Ins"];
+  const legTex = canvasTex(2048, 512, (c, w, h) => {
+    c.clearRect(0, 0, w, h);
+    const px = (x) => ((x - KB.x0) / (KB.x1 - KB.x0)) * w, pz = (z) => ((z - KB.z0) / (KB.z1 - KB.z0)) * h;
+    c.fillStyle = "#ffffff"; c.textAlign = "center"; c.textBaseline = "middle";
+    let k = 0;
+    LEG.forEach((row, r) => row.forEach((t) => { const [x, , z] = keys[k++]; c.font = `700 ${t.length > 2 ? 20 : 34}px Space Grotesk, sans-serif`; c.fillText(t, px(x), pz(z)); }));
+    c.font = "700 18px Space Grotesk, sans-serif"; FKEYS.forEach((t, i) => c.fillText(t, px(fRow[i][0]), pz(fRow[i][2])));
+  });
+
+  const legend = new THREE.Mesh(new THREE.PlaneGeometry(KB.x1 - KB.x0, KB.z1 - KB.z0), new THREE.MeshBasicMaterial({ map: legTex, transparent: true, depthWrite: false }));
+  legend.rotation.x = -Math.PI / 2; legend.position.set((KB.x0 + KB.x1) / 2, T + 1.43, (KB.z0 + KB.z1) / 2); deck.add(legend);
+  // the red pointing stick between G, H and B
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 2.4, 16), new THREE.MeshStandardMaterial({ color: 0xc8202a, roughness: 0.9 }));
+  stick.position.set(-1, T + 1.0, kz0 + 12 + 2.5 * (kw + gap)); deck.add(stick);
   const pad = new THREE.Mesh(new THREE.BoxGeometry(108, 0.6, 58), new THREE.MeshStandardMaterial({ color: 0x9da3ab, metalness: 0.6, roughness: 0.22 }));
   pad.position.set(0, T + 0.05, 72); deck.add(pad);
   const pointBtns = new THREE.Mesh(new THREE.BoxGeometry(108, 0.8, 9), keyCap); pointBtns.position.set(0, T + 0.2, 37); deck.add(pointBtns);
@@ -78,6 +102,10 @@ export function buildLaptop() {
   const r = rng(12), smd = [];
   for (let i = 0; i < 160; i++) smd.push([-145 + r() * 290, 1.6, -97 + r() * 75]);
   board.add(instances(new THREE.BoxGeometry(1.2, 0.5, 0.7), MAT.ceramic, smd));
+  // power parts next to the CPU (inductors), small chips and the clock battery
+  board.add(instances(new THREE.BoxGeometry(5.5, 3, 5.5), MAT.nickel, [[-72, 2.6, -40], [-72, 2.6, -48], [-72, 2.6, -56], [-72, 2.6, -64]]));
+  board.add(instances(new THREE.BoxGeometry(6, 0.9, 6), MAT.chip, [[10, 1.9, -82], [24, 1.9, -82], [-110, 1.9, -30], [120, 1.9, -30]]));
+  const coin = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 2.4, 28), MAT.nickel); coin.position.set(110, 2.4, -62); board.add(coin); // keeps the clock running when the laptop is off
   // RAM slots (two SO-DIMM sockets stacked) and the M.2 slots
   const sock = new THREE.Mesh(new THREE.BoxGeometry(72, 4, 6), MAT.black); sock.position.set(70, 2.5, -88); board.add(sock);
   const m2 = new THREE.Mesh(new THREE.BoxGeometry(6, 2.5, 22), MAT.black); m2.position.set(-142, 2, -40); board.add(m2);
@@ -175,6 +203,9 @@ export function buildLaptop() {
   const plateB = new THREE.Mesh(extrude(bShape2, 1.5, 0.5, 16).rotateX(-Math.PI / 2), aluDark); bottom.add(plateB);
   const vents = []; for (let i = 0; i < 18; i++) for (let j = 0; j < 3; j++) vents.push([-120 + i * 3.2, -0.05, -95 + j * 8]);
   bottom.add(instances(new THREE.BoxGeometry(1.6, 0.4, 6), portBlack, vents));
+  // screws that hold the cover (they stay in it: "captive" screws)
+  const screws = [[-150, -105], [0, -105], [150, -105], [-150, 105], [-50, 105], [50, 105], [150, 105], [-150, 0], [150, 0]].map(([x, z]) => [x, -0.25, z]);
+  bottom.add(instances(new THREE.CylinderGeometry(2.6, 2.6, 0.6, 16), MAT.black, screws));
   const feet = [[-140, -100], [140, -100], [-140, 100], [140, 100]].map(([x, z]) => [x, -1, z]);
   bottom.add(instances(new THREE.BoxGeometry(60, 2, 6), MAT.black, feet));
   add("bottom", bottom, [0, -230, 0]);

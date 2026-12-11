@@ -168,6 +168,11 @@ await page.click('[data-mode="how"]');
 ok((await page.textContent("#pcpanel")).includes("19.5 V"), "Laptop: How it works explains charging");
 await page.click('[data-mode="apart"]'); await page.click("#next"); await page.click("#next");
 ok((await page.textContent("#pcpanel")).includes("Battery"), "Laptop: the battery comes out second");
+await page.evaluate(() => window.__pclab.openInside("battery"));
+await page.waitForFunction(() => window.__pclab.inside()?.pieces >= 4, null, { timeout: 15000 }).catch(() => {});
+ok((await page.evaluate(() => window.__pclab.inside()?.pieces)) >= 4, "Laptop: Look inside opens the battery");
+await page.keyboard.press("Escape");
+ok(!(await page.evaluate(() => window.__pclab.inside())), "Escape closes Look inside");
 await go("#/home");
 ok(!(await page.locator("#pc3d canvas").count()), "leaving PC Lab stops the 3D view");
 
