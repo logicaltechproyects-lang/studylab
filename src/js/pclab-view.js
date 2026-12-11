@@ -25,13 +25,13 @@ export async function viewPcLab(app, device) {
   document.body.classList.add("pclab-mode");
   app.innerHTML = `
     <div class="pclab">
-      <div class="pclab-canvas" id="pc3d"></div>
+      <div class="pclab-canvas" id="pc3d"><button class="btn small-btn pc-reset" id="pcreset" title="Reset view (or double-tap empty space)">⟲ Reset view</button></div>
       <div class="pclab-top">
         <div>
           ${subnavHtml("pclab")}
           <p class="eyebrow">PC Lab</p>
           <h1>${DEV.title}</h1>
-          <p class="muted small" id="pchint">Drag to turn · scroll to zoom · click a part to learn what it is</p>
+          <p class="muted small" id="pchint">Drag (or one finger) to turn · scroll or pinch to zoom · two fingers to move · tap a part to learn what it is</p>
         </div>
         <div class="pclab-tools">
           <div class="seg devices" aria-label="Device">
@@ -114,6 +114,7 @@ export async function viewPcLab(app, device) {
   const camera = new THREE.PerspectiveCamera(38, el.clientWidth / el.clientHeight, 1, 10000);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
+  controls.zoomToCursor = true; // pinch or scroll zooms toward the fingers / the mouse
 
   let raf = 0;
   const cleanups = [];
@@ -337,6 +338,7 @@ export async function viewPcLab(app, device) {
     const shift = camera.aspect < 1 ? new THREE.Vector3() : new THREE.Vector3().crossVectors(dirV, camera.up).normalize().multiplyScalar(-dist * 0.2); // the panel is on the right
     const tgt = c.clone().add(shift);
     fly = { target: tgt, pos: tgt.clone().addScaledVector(dirV, dist) };
+    inside.home = { target: fly.target.clone(), pos: fly.pos.clone() }; // for "Reset view"
     hint.textContent = "Click a piece to learn what it does. Use the slider to open and close it.";
     modebar.innerHTML = `<b class="small">${esc(def.title)}</b><label class="small muted">Closed</label><input type="range" id="openamt" min="0" max="100" value="85"><label class="small muted">Open</label><button class="btn primary small-btn" id="backpc">← Back to the ${DEV.noun}</button>`;
     document.getElementById("openamt").oninput = (e) => (inside.target = e.target.value / 100);
@@ -481,7 +483,7 @@ export async function viewPcLab(app, device) {
     app.querySelector(".pc-list").hidden = m === "ports" || m === "how"; // the parts list belongs to the other modes
     if (m === "explore") {
       modebar.innerHTML = "";
-      hint.textContent = "Drag to turn · scroll to zoom · click a part to learn what it is";
+      hint.textContent = "Drag (or one finger) to turn · scroll or pinch to zoom · two fingers to move · tap a part to learn what it is";
     } else if (m === "exploded") {
       const now = fresh ? 60 : Math.round(([...groups.values()][0]?.target || 0.6) * 100);
       modebar.innerHTML = `<label class="small muted" for="boom">Together</label><input type="range" id="boom" min="0" max="100" value="${now}" aria-label="Together or apart"><label class="small muted">Apart</label><label class="small pc-names"><input type="checkbox" id="names" ${namesOn ? "checked" : ""}> Names</label>`;
@@ -549,22 +551,44 @@ export async function viewPcLab(app, device) {
     ray.setFromCamera(ptr, camera);
     return ray.intersectObjects(pickable, false)[0]?.object.userData.partId || null;
   };
-  let down = null;
-  const onDown = (e) => { down = [e.clientX, e.clientY]; };
+  // Taps and clicks. With a touch screen a finger moves a little, and a pinch uses two fingers:
+  // only one finger (or the mouse) that barely moved, quickly, counts as a tap.
+  const fingers = new Set();
+  let gesture = null, lastTap = null;
+  const onDown = (e) => {
+    fingers.add(e.pointerId);
+    if (fingers.size === 1) gesture = { x: e.clientX, y: e.clientY, t: performance.now(), multi: false };
+    else if (gesture) gesture.multi = true;
+  };
+  const onCancel = (e) => { fingers.delete(e.pointerId); gesture = null; };
+  const resetView = () => {
+    if (inside?.home) fly = { target: inside.home.target.clone(), pos: inside.home.pos.clone(), time: 0 };
+    else flyHome();
+  };
   const onUp = (e) => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; // it was a drag, not a click
+    fingers.delete(e.pointerId);
+    const g = gesture;
+    if (fingers.size === 0) gesture = null;
+    if (!g || g.multi || fingers.size) return; // a pinch or a two-finger move, not a tap
+    const tol = e.pointerType === "mouse" ? 5 : 14;
+    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > tol || performance.now() - g.t > 700) return; // it was a drag
+    if (e.pointerType !== "mouse") renderer.domElement.style.cursor = "grab";
+    const now = performance.now(), dbl = lastTap && now - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
+    lastTap = { t: now, x: e.clientX, y: e.clientY };
     const id = pick(e);
-    if (inside) { const sp = pickInside(e); if (sp) showSub(sp); return; }
+    if (inside) { const sp = pickInside(e); if (sp) showSub(sp); else if (dbl) resetView(); return; }
     if (mode === "ports") {
       const id = pickPort(e);
       if (id) showPort(id);
       return;
     }
-    if (mode === "how") return;
-    if (id) handlePart(id); else { select(null); panel.hidden = true; }
+    if (mode === "how") { if (dbl) resetView(); return; }
+    if (id) handlePart(id);
+    else if (dbl) resetView(); // double-tap on empty space: back to the start view
+    else { select(null); panel.hidden = true; }
   };
   let lastMove = null;
-  const onMove = (e) => { lastMove = e; }; // the raycast runs once per frame in the loop, not on every mouse event
+  const onMove = (e) => { if (e.pointerType !== "touch") lastMove = e; }; // a finger has no hover // the raycast runs once per frame in the loop, not on every mouse event
   const hover = (e) => {
     const id = pick(e);
     if (id === hovered) return;
@@ -575,6 +599,12 @@ export async function viewPcLab(app, device) {
   };
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
+  renderer.domElement.addEventListener("pointercancel", onCancel);
+  document.getElementById("pcreset").onclick = resetView;
+  // Touchpad pinch arrives as Ctrl + wheel: zoom the 3D view, never the whole app.
+  const noPageZoom = (e) => { if (e.ctrlKey) e.preventDefault(); };
+  document.addEventListener("wheel", noPageZoom, { passive: false });
+  cleanups.push(() => document.removeEventListener("wheel", noPageZoom));
   renderer.domElement.addEventListener("pointermove", onMove);
   closeAll = () => {
     if (inside) return closeInside(true);

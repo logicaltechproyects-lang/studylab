@@ -58,12 +58,17 @@ export async function mountPcMini(el, { allOut = false, peek = false } = {}) {
     return ray.intersectObjects(pickable, false)[0]?.object.userData.partId || null;
   };
   let onPick = () => {}, down = null, hovered = null, lastMove = null;
-  renderer.domElement.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]));
+  const fingers = new Set(); // a tap = one finger (or the mouse) that barely moved; pinches don't count
+  renderer.domElement.addEventListener("pointerdown", (e) => { fingers.add(e.pointerId); down = fingers.size === 1 ? [e.clientX, e.clientY] : null; });
+  renderer.domElement.addEventListener("pointercancel", (e) => { fingers.delete(e.pointerId); down = null; });
   renderer.domElement.addEventListener("pointerup", (e) => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; // a drag, not a click
+    fingers.delete(e.pointerId);
+    const tol = e.pointerType === "mouse" ? 5 : 14;
+    if (!down || fingers.size || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > tol) return; // a drag or a pinch
+    down = null;
     const id = partAt(e); if (id) onPick(id);
   });
-  renderer.domElement.addEventListener("pointermove", (e) => (lastMove = e));
+  renderer.domElement.addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") lastMove = e; });
   const ro = new ResizeObserver(() => { camera.aspect = el.clientWidth / Math.max(1, el.clientHeight); camera.updateProjectionMatrix(); renderer.setSize(el.clientWidth, el.clientHeight); });
   ro.observe(el);
 

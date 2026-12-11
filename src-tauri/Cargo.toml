@@ -1,6 +1,6 @@
 [package]
 name = "studylab"
-version = "4.7.0"
+version = "4.7.1"
 description = "StudyLab"
 authors = ["LogicalTech"]
 edition = "2021"
