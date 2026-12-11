@@ -58,6 +58,7 @@ export async function viewPcLab(app, device) {
   const el = document.getElementById("pc3d");
   const panel = document.getElementById("pcpanel");
   const status = document.getElementById("pcstatus");
+  let lastFocus = null; // where the keyboard was before the panel opened
   const showPanel = (html) => {
     panel.hidden = false;
     if (innerWidth > 760) { // start below the controls band, never on top of it
@@ -65,7 +66,8 @@ export async function viewPcLab(app, device) {
       panel.style.top = `${top}px`; panel.style.maxHeight = `calc(100% - ${top + 12}px)`;
     }
     panel.innerHTML = `<button class="icon close" id="pcclose" title="Close" aria-label="Close">✕</button>${html}`;
-    document.getElementById("pcclose").onclick = () => { panel.hidden = true; select(null); };
+    document.getElementById("pcclose").onclick = () => closeAll();
+    panel.tabIndex = -1; if (panel.contains(document.activeElement) === false && lastFocus === null) lastFocus = document.activeElement; panel.focus({ preventScroll: true });
   };
 
   // "Your laptop" and "Credits" work even if the 3D model is missing.
@@ -80,12 +82,14 @@ export async function viewPcLab(app, device) {
     <span class="eyebrow">Credits</span><h2>Thanks to</h2>
     <ul class="pc-specs">${CREDITS.map((c) => `<li><b>${esc(c.what)}</b><span>by ${esc(c.who)} · ${esc(c.license)}${c.url ? `<br><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)}</a>` : ""}</span></li>`).join("")}</ul>`);
 
-  let THREE, OrbitControls, RoomEnvironment, buildPC;
+  // ✕ or Escape: inside a part = back to the computer; otherwise close the panel.
+  let closeAll = () => { panel.hidden = true; };
+  let THREE, OrbitControls, RoomEnvironment, buildPC, isShared;
   try {
     THREE = await import("three");
     ({ OrbitControls } = await import("three/addons/controls/OrbitControls.js"));
     ({ RoomEnvironment } = await import("three/addons/environments/RoomEnvironment.js"));
-    ({ buildPC } = await import("./pclab-models.js"));
+    ({ buildPC, isShared } = await import("./pclab-models.js"));
     if (LAP) ({ buildLaptop: buildPC } = await import("./pclab-laptop.js"));
   } catch (err) {
     status.innerHTML = `<p class="muted">Could not load the 3D engine: ${esc(err.message)}</p>`;
@@ -94,7 +98,7 @@ export async function viewPcLab(app, device) {
   if (!alive()) return;
 
   // ---------- scene ----------
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ antialias: devicePixelRatio <= 1, alpha: true }); // sharp screens don't need antialias (saves a lot on weak GPUs)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); // sharp but not too heavy on a laptop GPU
   renderer.setSize(el.clientWidth, el.clientHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -223,7 +227,7 @@ export async function viewPcLab(app, device) {
     saved.clear();
     if (!id) return;
     for (const g of groups.values()) {
-      if (g.part.id === id) continue;
+      if ([].concat(id).includes(g.part.id)) continue; // id can be one part or a list
       for (const mesh of g.meshes) for (const m of [].concat(mesh.material)) {
         saved.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite });
         m.transparent = true; m.opacity = Math.min(m.opacity, 0.14); m.depthWrite = false; m.needsUpdate = true;
@@ -247,14 +251,14 @@ export async function viewPcLab(app, device) {
   const flyHome = () => { fly = { target: home.target.clone(), pos: home.pos.clone(), frames: 0 }; };
   controls.addEventListener("start", () => (fly = null));
 
-  function select(id) {
+  function select(id, move = true) {
     if (selected) setGlow(selected, false);
     const was = selected;
     selected = id;
     if (id) setGlow(id, true);
     if (mode === "explore" || mode === "exploded") dimOthers(id);
     if (!id) { if (was && mode !== "build") flyHome(); return; }
-    if (mode !== "build") flyTo(id);
+    if (mode !== "build" && move) flyTo(id);
     const p = groups.get(id).part;
     showPanel(`
       <span class="eyebrow">${mode === "build" ? "Part" : out.has(id) ? "Taken out" : `In the ${DEV.noun}`}</span>
@@ -277,6 +281,7 @@ export async function viewPcLab(app, device) {
   async function openInside(id) {
     const { INSIDE } = await import("./pclab-inside.js");
     if (!alive()) return;
+    const prevCam = inside?.cam, prevMin = inside?.min; // switching from one opened part to another keeps the way back
     closeInside(false);
     const def = INSIDE[id];
     const m = def.build();
@@ -285,7 +290,7 @@ export async function viewPcLab(app, device) {
     for (const p of m.parts) p.position.copy(p.userData.rest).addScaledVector(p.userData.dir, 0.85);
     const b = new THREE.Box3().setFromObject(m.root), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2;
     for (const p of m.parts) p.position.copy(p.userData.rest);
-    inside = { id, m, amount: 0, target: 0.85, meshes, cam: { target: controls.target.clone(), pos: camera.position.clone() }, min: controls.minDistance };
+    inside = { id, m, title: def.title, amount: 0, target: 0.85, meshes, cam: prevCam || { target: controls.target.clone(), pos: camera.position.clone() }, min: prevMin ?? controls.minDistance };
     model.visible = false; labelBox.hidden = true;
     scene.add(m.root);
     controls.minDistance = r * 0.3;
@@ -294,7 +299,7 @@ export async function viewPcLab(app, device) {
     const tgt = c.clone().add(shift);
     fly = { target: tgt, pos: tgt.clone().addScaledVector(dirV, dist) };
     hint.textContent = "Click a piece to learn what it does. Use the slider to open and close it.";
-    modebar.innerHTML = `<b class="small">${esc(def.title)}</b><label class="small muted">Closed</label><input type="range" id="openamt" min="0" max="100" value="85"><label class="small muted">Open</label><button class="btn small-btn" id="backpc">← Back to the PC</button>`;
+    modebar.innerHTML = `<b class="small">${esc(def.title)}</b><label class="small muted">Closed</label><input type="range" id="openamt" min="0" max="100" value="85"><label class="small muted">Open</label><button class="btn primary small-btn" id="backpc">← Back to the PC</button>`;
     document.getElementById("openamt").oninput = (e) => (inside.target = e.target.value / 100);
     document.getElementById("backpc").onclick = () => closeInside(true);
     showPanel(`<span class="eyebrow">Look inside</span><h2>${esc(def.title)}</h2>
@@ -307,7 +312,7 @@ export async function viewPcLab(app, device) {
       <button class="btn" id="sublist">All the pieces</button>`);
     document.getElementById("sublist").onclick = () => openInsideList();
   }
-  const DEF_TITLE = () => (inside ? modebar.querySelector("b")?.textContent || "Look inside" : "Look inside");
+  const DEF_TITLE = () => inside?.title || "Look inside";
   function openInsideList() {
     if (!inside) return;
     const m = inside.m;
@@ -320,14 +325,40 @@ export async function viewPcLab(app, device) {
     const seen = new Set();
     inside.m.root.traverse((o) => {
       if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
-      for (const mt of [].concat(o.material || [])) if (!seen.has(mt)) { seen.add(mt); mt.map?.dispose(); }
+      for (const mt of [].concat(o.material || [])) if (!seen.has(mt)) {
+        seen.add(mt);
+        if (isShared(mt)) continue; // shared with the main computer: keep it
+        if (mt.map && !isShared(mt.map)) mt.map.dispose();
+        mt.dispose();
+      }
     });
     scene.remove(inside.m.root);
     model.visible = true;
     controls.minDistance = inside.min;
-    if (back) { fly = { target: inside.cam.target, pos: inside.cam.pos }; const id = inside.id; inside = null; setMode(mode); select(id); }
+    const { id, cam } = inside;
     inside = null;
+    fly = { target: cam.target.clone(), pos: cam.pos.clone(), time: 0 }; // always go back to where the camera was
+    if (back) { renderBar(mode); select(id, false); } // keep the progress of Take apart / Build / Exploded
   }
+  const pickPort = (e) => { // the tiny ports have big invisible boxes on layer 1
+    const r = renderer.domElement.getBoundingClientRect();
+    ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ptr, camera);
+    ray.layers.enable(1);
+    const hit = ray.intersectObjects(pc.ports, true)[0]?.object;
+    ray.layers.disable(1);
+    return hit?.userData.port || null;
+  };
+  let portHover = null;
+  const hoverPort = (e) => {
+    const id = pickPort(e);
+    renderer.domElement.style.cursor = id ? "pointer" : "grab";
+    if (id === portHover) return;
+    const mesh = (x) => pc.ports.find((m) => m.userData.port === x);
+    if (portHover && mesh(portHover) !== portOn) setPortGlow(mesh(portHover), true);
+    portHover = id;
+    if (id && mesh(id) !== portOn) setPortGlow(mesh(id), true, true);
+  };
   const pickInside = (e) => {
     const r = renderer.domElement.getBoundingClientRect();
     ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -371,12 +402,13 @@ export async function viewPcLab(app, device) {
   }
   function showHow(kind) {
     pc.setDemo?.(kind);
+    dimOthers(kind === "charge" ? ["battery", "display"] : "wifi"); // see-through body: the part that matters stays solid
     app.querySelectorAll("#howcharge, #howwifi").forEach((b) => b.classList.toggle("primary", b.id === (kind === "charge" ? "howcharge" : "howwifi")));
     if (kind === "charge") {
       look(new THREE.Vector3(150, 10, -40), new THREE.Vector3(560, 360, 520));
       hint.textContent = "Charging: yellow dots = energy going from the wall, through the charger, into the battery.";
       showPanel(`<span class="eyebrow">How it works</span><h2>How a laptop charges</h2>
-        <p><b>1. The wall</b> gives <b>AC</b> power (it changes direction 60 times per second) at 120 V.</p>
+        <p><b>1. The wall</b> gives <b>AC</b> power: it goes back and forth 60 times per second (<b>60 Hz</b>) at <b>120 V</b>.</p>
         <p><b>2. The charger</b> (the brick) turns it into <b>DC</b> — steady power at <b>19.5 V</b>. That's why it gets warm.</p>
         <p><b>3. The charger port</b> sends it to the <b>motherboard</b>. A charging chip there decides: power the laptop, fill the battery, or both.</p>
         <p><b>4. The battery</b> fills fast up to about 80 %, then slower to protect it. Watch the % on the screen.</p>
@@ -395,7 +427,7 @@ export async function viewPcLab(app, device) {
 
   function setMode(m) {
     if (inside) closeInside(false);
-    pc.setDemo?.(null);
+    pc.setDemo?.(null); portHover = null;
     if (pc.ports) { for (const pt of pc.ports) setPortGlow(pt, false); portOn = null; }
     mode = m;
     app.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("active", b.dataset.mode === m); b.setAttribute("aria-selected", b.dataset.mode === m); });
@@ -403,15 +435,21 @@ export async function viewPcLab(app, device) {
     dimOthers(null);
     showLabels = m === "exploded";
     for (const g of groups.values()) { g.target = 0; g.ghost.visible = false; }
+    renderBar(m, true);
+  }
+  // The bar of buttons for a mode. fresh = the mode just started (false = coming back from Look inside: keep everything).
+  function renderBar(m, fresh = false) {
+    app.querySelector(".pc-list").hidden = m === "ports" || m === "how"; // the parts list belongs to the other modes
     if (m === "explore") {
       modebar.innerHTML = "";
       hint.textContent = "Drag to turn · scroll to zoom · click a part to learn what it is";
     } else if (m === "exploded") {
-      modebar.innerHTML = `<label class="small muted">Together</label><input type="range" id="boom" min="0" max="100" value="60"><label class="small muted">Apart</label>`;
+      const now = fresh ? 60 : Math.round(([...groups.values()][0]?.target || 0.6) * 100);
+      modebar.innerHTML = `<label class="small muted" for="boom">Together</label><input type="range" id="boom" min="0" max="100" value="${now}" aria-label="Together or apart"><label class="small muted">Apart</label>`;
       const boom = document.getElementById("boom");
       const apply = () => { for (const g of groups.values()) g.target = boom.value / 100; };
       boom.oninput = apply; apply();
-      if (LAP) fly = { target: home.target.clone().add(new THREE.Vector3(0, -20, 0)), pos: home.target.clone().add(home.pos.clone().sub(home.target).multiplyScalar(1.45)), time: 0 };
+      if (LAP && fresh) fly = { target: home.target.clone().add(new THREE.Vector3(0, -20, 0)), pos: home.target.clone().add(home.pos.clone().sub(home.target).multiplyScalar(1.45)), time: 0 };
       hint.textContent = "Move the slider to separate every part at once.";
     } else if (m === "apart") {
       modebar.innerHTML = `<button class="btn primary small-btn" id="next">Take out next part</button><button class="btn small-btn" id="reset">Put all back</button>`;
@@ -424,9 +462,9 @@ export async function viewPcLab(app, device) {
       hint.textContent = LAP ? "First: shut down, unplug the charger, close the lid and turn it over. Inside, disconnect the battery before anything else. Parts come out in HP's official order."
         : "First: shut down, switch off and unplug the PSU, hold power 5 s, touch the metal case (static). Then parts come out in a technician's order.";
     } else if (m === "build") {
-      for (const p of available()) { out.add(p.id); groups.get(p.id).target = 1; groups.get(p.id).ghost.visible = true; }
+      if (fresh) for (const p of available()) { out.add(p.id); groups.get(p.id).target = 1; groups.get(p.id).ghost.visible = true; }
       ghostMat.color.set(getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3dfcb4");
-      modebar.innerHTML = `<span class="small muted" id="buildmsg">Click the part that goes in first.</span>`;
+      modebar.innerHTML = `<span class="small muted" id="buildmsg">${fresh || !placed.length ? "Click the part that goes in first." : `${placed.length}/${available().length} in. Click the next part.`}</span>`;
       hint.textContent = `Build the ${DEV.noun}: click a part (or use the Parts list) when it can go in. Wrong moment? You get a hint.`;
     } else if (m === "ports") {
       for (const pt of pc.ports) setPortGlow(pt, true);
@@ -478,9 +516,8 @@ export async function viewPcLab(app, device) {
     const id = pick(e);
     if (inside) { const sp = pickInside(e); if (sp) showSub(sp); return; }
     if (mode === "ports") {
-      ray.setFromCamera(ptr, camera);
-      const hit = ray.intersectObjects(pc.ports, false)[0]?.object;
-      if (hit) showPort(hit.userData.port);
+      const id = pickPort(e);
+      if (id) showPort(id);
       return;
     }
     if (mode === "how") return;
@@ -499,7 +536,14 @@ export async function viewPcLab(app, device) {
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
   renderer.domElement.addEventListener("pointermove", onMove);
-  document.onkeydown = (e) => { if (e.key === "Escape") { select(null); panel.hidden = true; } };
+  closeAll = () => {
+    if (inside) return closeInside(true);
+    panel.hidden = true; select(null);
+    if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true }); lastFocus = null;
+  };
+  const onKey = (e) => { if (e.key === "Escape") closeAll(); };
+  document.addEventListener("keydown", onKey);
+  cleanups.push(() => document.removeEventListener("keydown", onKey));
   renderer.domElement.addEventListener("pointerleave", () => { lastMove = null; if (hovered && hovered !== selected) setGlow(hovered, false); hovered = null; });
 
   // Parts list: the same actions with Tab/Enter, for keyboard and screen readers.
@@ -519,6 +563,7 @@ export async function viewPcLab(app, device) {
   // ---------- loop ----------
   const clock = new THREE.Clock();
   const tmpV = new THREE.Vector3();
+  const groupList = [...groups.values()]; // made once, not every frame
   const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches; // no spinning fans if the OS asks for less motion
   let slow = 0;
   const loop = () => {
@@ -529,7 +574,8 @@ export async function viewPcLab(app, device) {
     if (raw > 0.028) { if (++slow === 60 && renderer.getPixelRatio() > 1) renderer.setPixelRatio(1); } else slow = Math.max(0, slow - 1);
     if (lastMove) {
       if (inside) renderer.domElement.style.cursor = pickInside(lastMove) ? "pointer" : "grab"; // the hidden PC can't be hovered
-      else if (mode !== "ports" && mode !== "how") hover(lastMove); // in those modes the parts don't light up
+      else if (mode === "ports") hoverPort(lastMove);
+      else if (mode !== "how") hover(lastMove); // in "How it works" the parts don't light up
       lastMove = null;
     }
     for (const g of groups.values()) {
@@ -553,7 +599,8 @@ export async function viewPcLab(app, device) {
     }
     controls.update();
     // labels follow their part on screen (only in the exploded view, once the parts are apart)
-    const labelsOn = showLabels && !inside && [...groups.values()].some((g) => g.amount > 0.25);
+    let labelsOn = false;
+    if (showLabels && !inside) for (const g of groupList) if (g.amount > 0.25) { labelsOn = true; break; }
     labelBox.hidden = !labelsOn;
     if (labelsOn) {
       const w = el.clientWidth, h = el.clientHeight;

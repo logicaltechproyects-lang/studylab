@@ -137,7 +137,7 @@ export const LAPTOP_PARTS = [
   { id: "ram", name: "Memory (SO-DIMM)", es: "Memoria RAM (SO-DIMM)", order: 4, term: "ram",
     what: "Laptop RAM is a shorter stick called **SO-DIMM** (69.6 mm instead of 133 mm). It lies flat to save space.",
     connects: "Push it in at an angle, then press down until the **two side clips** click. To remove it, open the clips and it pops up.",
-    laptop: "Your 840 G5: 2 slots, **8 GB + 4 GB = 12 GB** DDR4-2400. Two equal sticks (8 + 8) would run faster in dual-channel." },
+    laptop: "Your 840 G5: 2 slots, **8 GB + 4 GB = 12 GB** DDR4-2400. With 8 + 4, only 8 GB run in fast **dual-channel**; two equal sticks (8 + 8) make all of it dual-channel." },
   { id: "wifi", name: "Wi-Fi card", es: "Tarjeta Wi-Fi", order: 5, term: "wi-fi",
     what: "A tiny M.2 card (22 × 30 mm) that talks to your router by radio. It also does **Bluetooth**.",
     connects: "M.2 slot with one screw, plus **two antenna wires** that run up to the top of the screen, where the signal is best.",
@@ -146,7 +146,7 @@ export const LAPTOP_PARTS = [
     what: "A copper plate sits on the CPU. A **heat pipe** carries the heat to thin aluminum fins, and a small **blower fan** pushes it out of the side vent.\n\nDust on those fins is the #1 reason a laptop gets hot and slow.",
     connects: "Screwed over the CPU with **thermal paste** in between. The fan has a small cable to the motherboard.",
     laptop: "Your 840 G5: one fan and one heat pipe — enough for its 15 W processor." },
-  { id: "speakers", name: "Speakers", es: "Bocinas", order: 7, term: null,
+  { id: "speakers", name: "Speakers", es: "Parlantes", order: 7, term: null,
     what: "Two small speakers near the front. The sound comes out through the tiny holes beside the keyboard.",
     connects: "One thin cable to the motherboard.",
     laptop: "Your 840 G5: stereo speakers tuned by Bang & Olufsen." },
@@ -157,11 +157,11 @@ export const LAPTOP_PARTS = [
   { id: "display", name: "Display (screen)", es: "Pantalla", order: 9, term: null,
     what: "The lid holds the **screen panel**, the **webcam** and — hidden at the top — the two **Wi-Fi antennas**. Two hinges let it open.",
     connects: "Two hinges screwed to the base and one video cable (eDP) to the motherboard.",
-    laptop: "Your 840 G5: 14-inch Full HD (1920 × 1080) screen." },
+    laptop: "Your 840 G5: 14-inch screen, HD (1366 × 768) or Full HD (1920 × 1080) depending on the model. Windows shows yours in Settings → Display." },
   { id: "deck", name: "Top cover and keyboard", es: "Cubierta superior y teclado", order: 10, term: null,
     what: "The top half of the body: palm rest, **touchpad**, keyboard and the side walls with the port holes. Everything else is mounted on it.",
     connects: "It is the base: all the other parts screw into it.",
-    laptop: "Your 840 G5: aluminum body, backlit keyboard and a pointing stick in the middle of the keys." },
+    laptop: "Your 840 G5: aluminum body, a keyboard that may be backlit, and a pointing stick in the middle of the keys." },
 ];
 export const laptopTakeApartOrder = () => [...LAPTOP_PARTS].sort((a, b) => a.order - b.order);
 export const laptopBuildOrder = () => laptopTakeApartOrder().reverse();
@@ -174,13 +174,13 @@ export const LAPTOP_NEEDS = {
 // Every port of the laptop, as in the student's 840 G5. `side`: where it is.
 export const PORTS = [
   { id: "power", name: "Charger port", es: "Entrada del cargador", side: "Right, back",
-    what: "The round connector for the original charger. The charger turns the wall's **AC** into **19.5 V DC** and the laptop uses it to run and to fill the battery.", tip: "Use a charger with the same voltage and enough watts (65 W here)." },
+    what: "The round connector for the original charger. The charger turns the wall's **AC** into **19.5 V DC** and the laptop uses it to run and to fill the battery.", tip: "45 W or more works (65 W charges faster). Use an HP charger: the center pin tells the laptop how many watts it gives, so a generic one may show \"charger not supported\"." },
   { id: "usbc", name: "USB-C (Thunderbolt 3)", es: "USB-C (Thunderbolt 3)", side: "Right",
     what: "The small oval port that fits **both ways**. This one does everything: data up to **40 Gb/s**, a second **monitor**, and it can also **charge** the laptop with a USB-C charger.", tip: "Look for the lightning-bolt icon: that means Thunderbolt." },
   { id: "hdmi", name: "HDMI", es: "HDMI", side: "Right",
     what: "Sends **video and sound** to a TV, monitor or projector. Perfect for school presentations.", tip: "Windows key + P chooses: duplicate the screen or extend it." },
   { id: "usba", name: "USB-A (USB 3.1)", es: "USB-A", side: "Right",
-    what: "The classic rectangular USB, for mice, keyboards and flash drives. The **blue** tongue means USB 3 (5 Gb/s), about 10 times faster than old USB 2.", tip: "It only goes in one way: if it doesn't fit, turn it over." },
+    what: "The classic rectangular USB, for mice, keyboards and flash drives. The **SS** logo (SuperSpeed) next to it means USB 3 (5 Gb/s), about 10 times faster than old USB 2. Some brands also make the inside blue.", tip: "It only goes in one way: if it doesn't fit, turn it over." },
   { id: "rj45", name: "Ethernet (RJ-45)", es: "Red por cable (RJ-45)", side: "Right",
     what: "The network cable port. Wired internet is the most **stable**: no drops, lower ping. Its jaw opens to fit the big plug.", tip: "On a slow Wi-Fi day, a cable to the router fixes most problems." },
   { id: "dock", name: "Docking connector", es: "Conector de base", side: "Right",

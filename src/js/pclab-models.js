@@ -411,7 +411,7 @@ function makeFan(rgbTex, size = 120, depth = 25) {
   fr.holes.push(circlePath(0, 0, half - 3));
   [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => fr.holes.push(circlePath(a * (half - 7.5), b * (half - 7.5), 2.3)));
   g.add(new THREE.Mesh(extrude(fr, depth, 0.6, 24), MAT.plastic));
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(half - 3.4, 1.4, 8, 48), new THREE.MeshBasicMaterial({ map: rgbTex, toneMapped: false }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(half - 3.4, 1.4, 8, 48), rgbTex ? new THREE.MeshBasicMaterial({ map: rgbTex, toneMapped: false }) : MAT.plastic); // no RGB = plain ring
   ring.position.z = depth / 2 - 1.5; g.add(ring);
   const rotor = new THREE.Group(), bg = bladeGeo(19, half - 5);
   for (let i = 0; i < 9; i++) { const p = new THREE.Group(); p.rotation.z = (i / 9) * Math.PI * 2; const b = new THREE.Mesh(bg, MAT.blade); b.rotation.x = 0.45; p.add(b); rotor.add(p); }
@@ -650,4 +650,6 @@ export function buildPC() {
 }
 
 // Shared helpers for the other model files (pclab-inside.js, pclab-laptop.js).
+// Shared materials and textures: never dispose them when one opened part is closed.
+export const isShared = (x) => Object.values(MAT).includes(x) || (x && x === hubTexCache);
 export const H = { rng, canvasTex, rrect, rectPath, circlePath, extrude, fitTex, instances, drawPCB, rgbTexture, labelTex, MAT, kit, shadows, makeFan, bladeGeo };

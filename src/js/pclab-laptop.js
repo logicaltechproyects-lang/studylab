@@ -13,8 +13,8 @@ export function buildLaptop() {
   const parts = [], ports = [], updates = [];
   const add = (id, obj, dir) => { obj.userData = { ...obj.userData, id, dir: new THREE.Vector3(...dir), rest: obj.position.clone() }; root.add(obj); parts.push(obj); return obj; };
   const W = 326, D = 234, T = 18;
-  const alu = new THREE.MeshPhysicalMaterial({ color: 0xb9bec6, metalness: 0.85, roughness: 0.38, clearcoat: 0.2 });
-  const aluDark = new THREE.MeshPhysicalMaterial({ color: 0x8e949d, metalness: 0.85, roughness: 0.42 });
+  const alu = new THREE.MeshStandardMaterial({ color: 0xb9bec6, metalness: 0.85, roughness: 0.36 }); // Standard, not Physical: cheaper for a UHD 620
+  const aluDark = new THREE.MeshStandardMaterial({ color: 0x8e949d, metalness: 0.85, roughness: 0.42 });
   const portBlack = new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 0.9 });
 
   // ---------------- top cover: keyboard deck with palm rest, touchpad and side walls ----------------
@@ -25,7 +25,7 @@ export function buildLaptop() {
   wall(W - 18, T - 3.5, 0, D / 2 - 0.7, 0); wall(W - 18, T - 3.5, 0, -D / 2 + 0.7, 0);
   wall(D - 18, T - 3.5, W / 2 - 0.7, 0, Math.PI / 2); wall(D - 18, T - 3.5, -W / 2 + 0.7, 0, Math.PI / 2);
   // keyboard: 6 rows of keys
-  const keyCap = new THREE.MeshPhysicalMaterial({ color: 0x1a1c20, roughness: 0.6, clearcoat: 0.2 });
+  const keyCap = new THREE.MeshStandardMaterial({ color: 0x1a1c20, roughness: 0.6 });
   const keys = [], kw = 15.5, gap = 3.4, kz0 = -78;
   const rows = [[15, 1], [14, 1], [13, 1], [13, 1], [12, 1]];
   rows.forEach(([n], r) => { const total = n * kw + (n - 1) * gap; for (let i = 0; i < n; i++) keys.push([-total / 2 + kw / 2 + i * (kw + gap), T + 0.6, kz0 + 12 + r * (kw + gap)]); });
@@ -35,7 +35,7 @@ export function buildLaptop() {
   const space = new THREE.Mesh(new THREE.BoxGeometry(95, 1.6, kw), keyCap); space.position.set(0, T + 0.6, kz0 + 12 + 5 * (kw + gap)); deck.add(space);
   const fRow = []; for (let i = 0; i < 16; i++) fRow.push([-142 + i * 19, T + 0.4, kz0 - 6]);
   deck.add(instances(new THREE.BoxGeometry(16, 1.2, 9), keyCap, fRow));
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(108, 0.6, 58), new THREE.MeshPhysicalMaterial({ color: 0x9da3ab, metalness: 0.6, roughness: 0.25, clearcoat: 0.8 }));
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(108, 0.6, 58), new THREE.MeshStandardMaterial({ color: 0x9da3ab, metalness: 0.6, roughness: 0.22 }));
   pad.position.set(0, T + 0.05, 72); deck.add(pad);
   const pointBtns = new THREE.Mesh(new THREE.BoxGeometry(108, 0.8, 9), keyCap); pointBtns.position.set(0, T + 0.2, 37); deck.add(pointBtns);
   const grill = []; for (let i = 0; i < 46; i++) grill.push([-145 + (i % 2) * 290, T + 0.1, -95 + Math.floor(i / 2) * 2.4]);
@@ -50,7 +50,7 @@ export function buildLaptop() {
   const LH = 222;
   const back = new THREE.Mesh(extrude(rrect(-W / 2, 0, W, LH, 9), 4, 0.6, 16), alu); back.position.z = -4; lid.add(back);
   const bezel = new THREE.Mesh(new THREE.BoxGeometry(W - 4, LH - 4, 0.6), new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.4 })); bezel.position.set(0, LH / 2, 0.5); lid.add(bezel);
-  const screenCanvas = document.createElement("canvas"); screenCanvas.width = 1024; screenCanvas.height = 576;
+  const screenCanvas = document.createElement("canvas"); screenCanvas.width = 512; screenCanvas.height = 288; // drawn at half size: less to upload while charging
   const screenTex = new THREE.CanvasTexture(screenCanvas); screenTex.colorSpace = THREE.SRGBColorSpace;
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(W - 22, (W - 22) * 9 / 16), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
   screen.position.set(0, LH / 2 + 4, 0.85); lid.add(screen);
@@ -82,7 +82,14 @@ export function buildLaptop() {
   const sock = new THREE.Mesh(new THREE.BoxGeometry(72, 4, 6), MAT.black); sock.position.set(70, 2.5, -88); board.add(sock);
   const m2 = new THREE.Mesh(new THREE.BoxGeometry(6, 2.5, 22), MAT.black); m2.position.set(-142, 2, -40); board.add(m2);
   // ---- ports: soldered on the board, flush with the side walls ----
-  const port = (id, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.port = id; board.add(m); ports.push(m); return m; };
+  const hitMat = new THREE.MeshBasicMaterial();
+  const port = (id, geo, mat, x, y, z) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.port = id; board.add(m); ports.push(m);
+    geo.computeBoundingBox(); const sz = geo.boundingBox.getSize(new THREE.Vector3());
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(16, Math.max(16, sz.y + 8), Math.max(16, sz.z + 8)), hitMat); // ports are tiny: a bigger, invisible target
+    hit.visible = false; hit.layers.set(1); hit.userData.port = id; m.add(hit);
+    return m;
+  };
   const RX = W / 2 - 0.2, LX = -W / 2 + 0.2;
   // right side, back to front
   port("power", new THREE.CylinderGeometry(2.6, 2.6, 4, 20).rotateZ(Math.PI / 2), portBlack, RX, 8, -92);
@@ -96,17 +103,17 @@ export function buildLaptop() {
   port("lock", new THREE.BoxGeometry(4, 3.2, 7), portBlack, LX + 1.6, 8.5, -88);
   port("usba2", new THREE.BoxGeometry(4, 5, 12.5), portBlack, LX + 1.6, 8.5, -58);
   port("smartcard", new THREE.BoxGeometry(4, 1.6, 54), portBlack, LX + 1.6, 6, 30);
-  // little blue tongues inside the USB-A ports (USB 3.x), a light on the charger port
-  [-28, -58].forEach((z, k) => { const t = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.6, 10.5), new THREE.MeshStandardMaterial({ color: 0x1e5bd8 })); t.position.set(k ? LX + 1.5 : RX - 1.5, 9.4, z); board.add(t); });
+  // the plastic tongue inside each USB-A port
+  [-28, -58].forEach((z, k) => { const t = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.6, 10.5), new THREE.MeshStandardMaterial({ color: 0x2a2d33 })); t.position.set(k ? LX + 1.5 : RX - 1.5, 9.4, z); board.add(t); });
   add("board", board, [0, -70, 0]);
 
   // ---------------- cooler: heat pipe + fin stack + blower fan ----------------
   const cooling = new THREE.Group();
   const plate = new THREE.Mesh(new THREE.BoxGeometry(30, 1.5, 28), MAT.copper); plate.position.set(-45, 4.2, -55); cooling.add(plate);
-  const pipe = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-45, 5.5, -55), new THREE.Vector3(-80, 5.5, -60), new THREE.Vector3(-108, 5.5, -88)]), 30, 2.2, 10), MAT.copper);
+  const pipe = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-45, 5.5, -55), new THREE.Vector3(-90, 5.5, -60), new THREE.Vector3(-140, 5.5, -95)]), 30, 2.2, 10), MAT.copper);
   cooling.add(pipe);
-  const finsList = []; for (let i = 0; i < 22; i++) finsList.push([-126 + i * 1.6, 7, -101]);
-  cooling.add(instances(new THREE.BoxGeometry(0.4, 10, 12), MAT.alu, finsList));
+  const finsList = []; for (let i = 0; i < 22; i++) finsList.push([-150, 7, -112 + i * 1.6]); // fin stack at the left vent: hot air leaves by the left side
+  cooling.add(instances(new THREE.BoxGeometry(12, 10, 0.4), MAT.alu, finsList));
   const fanBox = new THREE.Mesh(new THREE.CylinderGeometry(26, 26, 8, 40), MAT.plastic); fanBox.position.set(-105, 7, -72); cooling.add(fanBox);
   const rotor = new THREE.Group(); rotor.position.set(-105, 11.3, -72);
   const bladeG = new THREE.BoxGeometry(14, 5, 0.6); bladeG.translate(13, 0, 0);
@@ -176,6 +183,7 @@ export function buildLaptop() {
   let charge = 0.62, charging = false, wifiOn = false;
   const drawScreen = () => {
     const c = screenCanvas.getContext("2d"), w = 1024, h = 576;
+    c.setTransform(0.5, 0, 0, 0.5, 0, 0);
     const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#0e2a47"); g.addColorStop(1, "#14715a"); c.fillStyle = g; c.fillRect(0, 0, w, h);
     c.fillStyle = "rgba(255,255,255,.9)"; c.font = "800 64px Space Grotesk, sans-serif"; c.fillText("StudyLab", 60, 120);
     c.font = "500 28px Space Grotesk, sans-serif"; c.fillStyle = "rgba(255,255,255,.7)"; c.fillText("Inside a laptop", 62, 165);
@@ -200,8 +208,8 @@ export function buildLaptop() {
   extras.add(new THREE.Mesh(new THREE.TubeGeometry(chargeCurve, 60, 2, 8), MAT.black));
   const inside = new THREE.CatmullRomCurve3([new THREE.Vector3(W / 2 - 5, 9, -92), new THREE.Vector3(110, 9, -70), new THREE.Vector3(40, 9, 0), new THREE.Vector3(0, 9, 55)]);
   const router = new THREE.Group();
-  const rBody = new THREE.Mesh(new THREE.BoxGeometry(150, 28, 100), new THREE.MeshPhysicalMaterial({ color: 0xf2f3f5, roughness: 0.35, clearcoat: 0.6 })); rBody.position.y = 14; router.add(rBody);
-  [-55, -20, 20, 55].forEach((x) => { const a = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 120, 12), new THREE.MeshPhysicalMaterial({ color: 0xe8e9ec, roughness: 0.4 })); a.position.set(x, 80, -45); router.add(a); });
+  const rBody = new THREE.Mesh(new THREE.BoxGeometry(150, 28, 100), new THREE.MeshStandardMaterial({ color: 0xf2f3f5, roughness: 0.35 })); rBody.position.y = 14; router.add(rBody);
+  [-55, -20, 20, 55].forEach((x) => { const a = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 120, 12), new THREE.MeshStandardMaterial({ color: 0xe8e9ec, roughness: 0.4 })); a.position.set(x, 80, -45); router.add(a); });
   const leds = []; for (let i = 0; i < 5; i++) leds.push([-40 + i * 20, 22, 50.5]);
   router.add(instances(new THREE.BoxGeometry(5, 2, 0.5), new THREE.MeshBasicMaterial({ color: 0x3dfcb4 }), leds));
   router.position.set(-420, 0, -160); router.rotation.y = 0.5; extras.add(router);
@@ -214,12 +222,13 @@ export function buildLaptop() {
   const antTop = new THREE.Vector3(0, T + 210, -D / 2 - 60);
   const wifiCurve = new THREE.CatmullRomCurve3([antTop.clone().add(new THREE.Vector3(60, 0, 0)), new THREE.Vector3(60, 60, -130), new THREE.Vector3(30, 12, -60), new THREE.Vector3(10, 6, -45)]);
   const dotGeo = new THREE.SphereGeometry(3.2, 12, 8);
-  const powerDots = new THREE.InstancedMesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false }), 22);
-  const dataDots = new THREE.InstancedMesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0x3dfcb4, toneMapped: false }), 18);
+  const powerDots = new THREE.InstancedMesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xffd23f, toneMapped: false, depthTest: false }), 22);
+  const dataDots = new THREE.InstancedMesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0x3dfcb4, toneMapped: false, depthTest: false }), 18);
+  powerDots.renderOrder = dataDots.renderOrder = 10; // drawn on top: you see the energy and data go inside the laptop
   extras.add(powerDots, dataDots);
   const m4 = new THREE.Matrix4(), tmp = new THREE.Vector3();
   let demo = null, t = 0;
-  updates.push((dt) => {
+  const step = (dt) => {
     if (!demo) return;
     t += dt;
     if (demo === "charge") {
@@ -239,7 +248,8 @@ export function buildLaptop() {
       for (let i = 0; i < 18; i++) { wifiCurve.getPointAt((t * 0.3 + i / 18) % 1, tmp); dataDots.setMatrixAt(i, m4.makeTranslation(tmp.x, tmp.y, tmp.z)); }
       dataDots.instanceMatrix.needsUpdate = true;
     }
-  });
+  };
+  updates.push(step);
   const setDemo = (kind) => {
     demo = kind; t = 0;
     extras.visible = !!kind;
@@ -248,6 +258,7 @@ export function buildLaptop() {
     router.visible = dataDots.visible = kind === "wifi"; rings.forEach((x) => (x.visible = kind === "wifi"));
     charging = kind === "charge"; wifiOn = kind === "wifi" || wifiOn;
     drawScreen();
+    step(0); // put the dots on their path right away (also when the OS asks for less motion)
   };
 
   return { root, parts, ports, extras, setDemo, update: (dt) => updates.forEach((u) => u(dt)) };

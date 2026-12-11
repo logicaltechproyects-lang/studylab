@@ -32,16 +32,17 @@ export function buildCPU() {
     if (Math.abs(x) < 7 && Math.abs(z) < 5) continue; // empty center, like the real ones
     pads.push([x, -0.6, z]);
   }
-  add("Contact pads (LGA)", "Contactos (LGA)", `**${pads.length}** flat gold pads. They touch springy pins in the motherboard socket. Never touch them with your fingers: grease and static can ruin them.`,
-    instances(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 10), MAT.gold, pads), [0, -16, 0]);
+  add("Contact pads (LGA)", "Contactos (LGA)", `About **1700** flat gold pads — that's what **LGA1700** means. They touch springy pins in the motherboard socket. Never touch them with your fingers: grease and static can ruin them.`,
+    instances(new THREE.CylinderGeometry(0.32, 0.32, 0.1, 6), MAT.gold, pads), [0, -16, 0]);
 
   // silicon die
   const dieTex = canvasTex(512, 384, (c, w, h) => {
     c.fillStyle = "#1a2433"; c.fillRect(0, 0, w, h);
-    const cols = 4, rows = 2, cw = w * 0.62 / cols, ch = h * 0.7 / rows;
-    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-      c.fillStyle = ["#3b5a8a", "#4a6ea3"][(i + j) % 2]; c.fillRect(12 + i * cw, 20 + j * ch, cw - 8, ch - 8);
-      c.fillStyle = "#e8eef7"; c.font = "700 22px monospace"; c.fillText(`CORE ${j * cols + i}`, 22 + i * cw, 50 + j * ch);
+    const cols = 4, rows = 2, cw = w * 0.62 / cols, ch = h * 0.7 / rows; // 6 big P-cores + 2 blocks of 4 small E-cores
+    for (let k = 0; k < 8; k++) {
+      const i = k % cols, j = Math.floor(k / cols), e = k >= 6;
+      c.fillStyle = e ? "#3a7a8a" : ["#3b5a8a", "#4a6ea3"][(i + j) % 2]; c.fillRect(12 + i * cw, 20 + j * ch, cw - 8, ch - 8);
+      c.fillStyle = "#e8eef7"; c.font = "700 20px monospace"; c.fillText(e ? "4 E-CORES" : `P-CORE ${k}`, 20 + i * cw, 50 + j * ch);
     }
     c.fillStyle = "#7a5aa3"; c.fillRect(w * 0.68, 20, w * 0.29, h * 0.7 - 8); c.fillStyle = "#fff"; c.fillText("GPU", w * 0.75, h * 0.35);
     c.fillStyle = "#3a8a6a"; c.fillRect(12, h * 0.78, w - 24, h * 0.18); c.fillStyle = "#fff"; c.fillText("CACHE · MEMORY CONTROLLER", 24, h * 0.88);
@@ -91,7 +92,7 @@ export function buildSSD() {
   // M key edge connector
   const fingers = [];
   for (let i = 0; i < 33; i++) { const z = -D / 2 + 1.6 + i * 0.58; if (z > 5.9 && z < 7.6) continue; fingers.push([-W / 2 + 2, 0.82, z], [-W / 2 + 2, -0.02, z]); }
-  add("Connector (M key)", "Conector (llave M)", "Gold contacts that slide into the M.2 slot. The gap is the **M key**: it means NVMe with 4 PCIe lanes — up to **7000 MB/s**, about 13 times a SATA SSD.",
+  add("Connector (M key)", "Conector (llave M)", "Gold contacts that slide into the M.2 slot. One gap (the **M key**) usually means **NVMe** with 4 PCIe lanes — up to **7000 MB/s**, about 13 times a SATA SSD. SATA M.2 drives have **two** gaps (B+M).",
     instances(new THREE.BoxGeometry(3.6, 0.04, 0.35), MAT.gold, fingers), [-24, 0, 0]);
 
   const chip = (w, d, label, x, sub) => {
@@ -129,9 +130,9 @@ export function buildPSU() {
   sticker.position.set(0, Hh / 2, D / 2 + 0.7); shell.add(sticker);
   add("Steel case", "Carcasa de acero", "The metal box. It blocks electrical noise and keeps fingers away: inside, the big capacitor can hold a **dangerous charge even when unplugged**. Never open a PSU.", shell, [0, 210, 0]);
 
-  const fan = makeFan(rgbTexture(), 120, 25);
+  const fan = makeFan(null, 120, 25);
   fan.group.rotation.x = -Math.PI / 2; fan.group.position.y = Hh - 14;
-  add("Fan (135 mm)", "Ventilador", "Pulls cool air in and pushes the heat out the back. Many PSUs stop the fan completely when the load is low, so they're silent.", fan.group, [0, 140, 0]);
+  add("Fan (120 mm)", "Ventilador", "Pulls cool air in and pushes the heat out the back. Many PSUs stop the fan completely when the load is low, so they're silent.", fan.group, [0, 140, 0]);
 
   const board = new THREE.Group();
   const pcbTex = canvasTex(512, 512, (c, w, h) => drawPCB(c, w, h, { base: ["#6b5a2a", "#7a6832"], trace: "#a08b4a", pad: "#c9a24f", silk: "#f0ead8", seed: 31, n: 90 }));
@@ -143,7 +144,7 @@ export function buildPSU() {
   const core = new THREE.Mesh(new THREE.BoxGeometry(28, 30, 22), new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.7 }));
   const coil = new THREE.Mesh(new THREE.CylinderGeometry(13, 13, 18, 32), new THREE.MeshStandardMaterial({ color: 0xe8c35a, roughness: 0.5 })); coil.rotation.z = Math.PI / 2;
   trafo.add(core, coil); trafo.position.set(5, 21, 10);
-  add("Transformer", "Transformador", "Changes the high voltage to the low ones a PC uses: **12 V** (CPU and GPU), **5 V** and **3.3 V**. It also separates the wall power from the parts, for safety.", trafo, [0, 50, 40]);
+  add("Transformer", "Transformador", "Turns the high voltage into **12 V** — what the CPU and GPU use most. Small converters then make the **5 V** and **3.3 V**. It works at high frequency, that's why it is so small. It also separates the wall power from the parts, for safety.", trafo, [0, 50, 40]);
 
   const cap = new THREE.Group();
   const can = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 40, 32), new THREE.MeshStandardMaterial({ color: 0x1d2a4a, roughness: 0.4 }));
